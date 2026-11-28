@@ -96,8 +96,64 @@
     document.dispatchEvent(new CustomEvent('covepa:conexion', { detail: { enLinea: navigator.onLine } }));
   }
   window.addEventListener('online', actualizarConexion);
-  window.addEventListener('offline', actualizarConexion);
+  window.addEventListener('offline', () => { actualizarConexion(); leerPaginasGuardadas(); });
   actualizarConexion();
+  if (!navigator.onLine) leerPaginasGuardadas(); // la app se abrió sin señal
+
+  // ---------------------------------------------------------------- sin conexión: avisar en vez de abrir una pantalla de error
+  let avisoFlotante = null;
+  let temporizadorAviso = null;
+  /** Mensaje breve que se oculta solo; no mueve el contenido ni saca a la persona de la pantalla actual. */
+  COVEPA.avisar = function (texto) {
+    if (!avisoFlotante) {
+      avisoFlotante = COVEPA.el('div', { class: 'aviso-flotante', role: 'status', 'aria-live': 'polite' });
+      document.body.append(avisoFlotante);
+    }
+    avisoFlotante.replaceChildren(texto);
+    // Un cuadro de la animación antes de mostrarlo, para que la transición se vea
+    requestAnimationFrame(() => avisoFlotante.classList.add('visible'));
+    clearTimeout(temporizadorAviso);
+    temporizadorAviso = setTimeout(() => avisoFlotante.classList.remove('visible'), 4500);
+  };
+
+  // Pantallas que el dispositivo tiene guardadas. Solo se bloquea un enlace cuando esta lista se pudo leer:
+  // si no, se deja navegar y el service worker muestra la pantalla de "no disponible sin conexión".
+  const paginasGuardadas = new Set();
+  let listaLeida = false;
+  async function leerPaginasGuardadas() {
+    if (!('caches' in window)) return;
+    try {
+      const rutas = new Set();
+      for (const nombre of await caches.keys()) {
+        if (!nombre.startsWith('covepa-paginas-')) continue;
+        (await (await caches.open(nombre)).keys()).forEach((p) => rutas.add(new URL(p.url).pathname));
+      }
+      paginasGuardadas.clear();
+      rutas.forEach((r) => paginasGuardadas.add(r));
+      listaLeida = true;
+    } catch (e) { listaLeida = false; }
+  }
+  const disponibleSinConexion = (ruta) => ruta.startsWith('/static/') || ruta === '/offline/'
+    || paginasGuardadas.has(ruta) || (ruta === '/' && paginasGuardadas.has('/mantenciones/inicio/'));
+
+  document.addEventListener('click', (ev) => {
+    if (navigator.onLine || !listaLeida || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    const enlace = ev.target.closest ? ev.target.closest('a[href]') : null;
+    if (!enlace || enlace.target === '_blank' || enlace.hasAttribute('download')) return;
+    const destino = new URL(enlace.href, location.href);
+    if (destino.origin !== location.origin || (destino.pathname === location.pathname && destino.search === location.search)) return;
+    if (disponibleSinConexion(destino.pathname)) return;
+    ev.preventDefault();
+    COVEPA.avisar('Esta función no está disponible sin conexión.');
+  });
+
+  document.addEventListener('click', (ev) => {
+    if (!ev.target.closest) return;
+    if (ev.target.closest('[data-reintentar]')) location.reload();
+    else if (ev.target.closest('[data-volver]')) {
+      if (history.length > 1) history.back(); else location.assign('/');
+    }
+  });
 
   // ---------------------------------------------------------------- service worker
   function avisarServiceWorker(mensaje) {
@@ -124,15 +180,32 @@
         const mensaje = { tipo: 'cachear', urls: [...new Set(recursos)] };
         (registro.active || navigator.serviceWorker.controller).postMessage(mensaje);
         guardarPantallasDeTerreno();
+        setTimeout(leerPaginasGuardadas, 1500); // tras guardar las pantallas de terreno
       } catch (e) {
         console.warn('No se pudo registrar el service worker', e);
       }
     });
   }
 
+  // Sin conexión, un formulario que se envía al servidor no puede completarse: se avisa en vez de mostrar el error del navegador.
+  // Los formularios que la app maneja por su cuenta (p. ej. registrar una mantención) ya llamaron a preventDefault.
+  document.addEventListener('submit', (ev) => {
+    const form = ev.target;
+    if (!form || ev.defaultPrevented || navigator.onLine || form.hasAttribute('data-sin-conexion')) return;
+    if ((form.method || 'get').toLowerCase() === 'get') {
+      if (!listaLeida || disponibleSinConexion(new URL(form.action || location.href, location.href).pathname)) return;
+      ev.preventDefault();
+      COVEPA.avisar('Esta función no está disponible sin conexión.');
+    } else {
+      ev.preventDefault();
+      COVEPA.avisar('Esta acción necesita conexión. Inténtalo cuando vuelva la señal.');
+    }
+  });
+
   // Al cerrar sesión se borran las páginas guardadas (equipos compartidos). La cola de envío NO se borra.
   document.addEventListener('submit', (ev) => {
     const form = ev.target;
+    if (ev.defaultPrevented) return;
     if (form && form.action && form.action.endsWith('/cuentas/logout/')) avisarServiceWorker({ tipo: 'limpiar' });
   });
 })();

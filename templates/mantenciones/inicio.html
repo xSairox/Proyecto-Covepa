@@ -3,9 +3,13 @@
 {% block titulo %}Inicio · COVEPA{% endblock %}
 {% block contenido %}
 <div class="titulo-pagina">
-  <h1>Hola, {{ user.nombre }}</h1>
-  <a class="boton" href="{% url 'mantenciones:registrar' %}">Registrar mantención</a>
+  <div><h1>Hola, {{ user.nombre }}</h1><p class="titulo-pagina__sub">Tu trabajo de hoy</p></div>
 </div>
+
+<a class="accion-principal" href="{% url 'mantenciones:registrar' %}">
+  <span class="accion-principal__icono"><svg aria-hidden="true"><use href="#i-plantilla"/></svg></span>
+  <span class="accion-principal__texto"><strong>Registrar mantención</strong><span>Elige el equipo y completa el formulario. Funciona sin señal.</span></span>
+</a>
 
 <div class="panel-sync" id="panel-sync" hidden>
   <div class="panel-sync__texto" id="texto-sync" aria-live="polite"></div>
@@ -14,13 +18,13 @@
 
 <noscript><p class="mensaje mensaje--warning">Esta pantalla necesita JavaScript para funcionar sin conexión.</p></noscript>
 
-<h2 style="margin-top:8px">Mantenciones pendientes</h2>
+<div class="seccion-cab"><h2>Mantenciones pendientes</h2></div>
 <ul class="lista" id="lista-pendientes"><li class="vacio">Cargando…</li></ul>
 
-<h2>Mis tickets</h2>
+<div class="seccion-cab"><h2>Mis tickets</h2><a href="{% url 'tickets:lista' %}">Ver todos</a></div>
 <ul class="lista" id="lista-tickets"><li class="vacio">Cargando…</li></ul>
 
-<h2>Registros recientes</h2>
+<div class="seccion-cab"><h2>Registros recientes</h2>{% if perfil_codigo != "tecnico_externo" %}<a href="{% url 'mantenciones:historial' %}">Historial</a>{% endif %}</div>
 <ul class="lista" id="lista-recientes"><li class="vacio">Cargando…</li></ul>
 <p class="ayuda" id="nota-datos"></p>
 {% endblock %}

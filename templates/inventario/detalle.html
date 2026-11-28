@@ -18,7 +18,7 @@
     {% if equipo.fecha_baja %}<div><dt>Dado de baja</dt><dd>{{ equipo.fecha_baja|date:"d/m/Y" }}</dd></div>{% endif %}
     {% if externos %}<div><dt>Técnicos externos</dt><dd>{% for t in externos %}{{ t.get_full_name }} ({{ t.empresa_externa }}){% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
   </dl>
-  {% if perfil_codigo == "jefatura" and not equipo.esta_de_baja %}
+  {% if es_jefatura and not equipo.esta_de_baja %}
   <div class="acciones">
     <a class="boton boton--secundario boton--chico" href="{% url 'inventario:editar' equipo.pk %}">Editar</a>
     <details class="confirmar">
@@ -81,7 +81,7 @@
 </table></div>
 {% else %}<p class="item__meta">Aún no hay versiones registradas.</p>{% endif %}
 
-{% if perfil_codigo == "jefatura" and not equipo.esta_de_baja %}
+{% if es_jefatura and not equipo.esta_de_baja %}
 <details class="confirmar">
   <summary class="boton boton--secundario boton--chico">Registrar una versión nueva</summary>
   <div class="cuerpo">

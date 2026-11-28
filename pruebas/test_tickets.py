@@ -83,6 +83,25 @@ class FlujoDeTicket(BaseTest):
             services.iniciar(t, self.tecnico2)
         self.assertTrue(Auditoria.objects.filter(accion=aud.ACCESO_DENEGADO, usuario=self.tecnico2, entidad="ticket").exists())
 
+    def test_el_intento_denegado_queda_auditado_con_el_equipo_y_el_motivo(self):
+        t = self.nuevo()
+        services.aprobar(t, self.jefa, self.tecnico)
+        with self.assertRaises(PermissionDenied):
+            services.iniciar(t, self.tecnico2)
+        evento = Auditoria.objects.get(accion=aud.ACCESO_DENEGADO, usuario=self.tecnico2, entidad="ticket")
+        self.assertEqual(evento.entidad_id, str(t.pk))
+        self.assertEqual(evento.detalle["motivo"], "no es el técnico asignado")
+        t.refresh_from_db()
+        self.assertEqual(t.estado, estados.APROBADO)  # la acción no se ejecutó
+
+    def test_reportar_un_equipo_ajeno_queda_auditado(self):
+        with self.assertRaises(PermissionDenied):
+            services.crear_ticket(self.trabajador, Ticket.FALLA, "Ruido raro", self.gen_otra)
+        self.assertTrue(
+            Auditoria.objects.filter(accion=aud.ACCESO_DENEGADO, usuario=self.trabajador, entidad="equipo").exists()
+        )
+        self.assertFalse(Ticket.objects.filter(descripcion="Ruido raro").exists())
+
     def test_solo_la_jefatura_aprueba_y_cierra(self):
         t = self.nuevo()
         for actor in (self.tecnico, self.trabajador, self.auditor):

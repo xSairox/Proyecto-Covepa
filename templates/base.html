@@ -39,10 +39,15 @@
       <svg aria-hidden="true"><use href="#i-campana"/></svg>
       {% if avisos_sin_leer %}<span class="insignia" aria-hidden="true">{{ avisos_sin_leer }}</span>{% endif %}
     </a>
-    <a class="cabecera__boton" href="{% url 'cuentas:perfil' %}" aria-label="Mi perfil"><svg aria-hidden="true"><use href="#i-usuario"/></svg></a>
+    <a class="cabecera__perfil" href="{% url 'cuentas:perfil' %}" aria-label="Mi perfil: {{ user.get_full_name }}">
+      <span class="cabecera__perfil-texto"><strong>{{ user.nombre }}</strong><span>{{ user.perfil.nombre }}</span></span>
+      <span class="avatar" aria-hidden="true">{{ user.nombre|slice:":1" }}{{ user.apellido|slice:":1" }}</span>
+    </a>
   </div>
   <div class="franja" aria-hidden="true"></div>
 </header>
+
+{% if es_cuenta_de_pruebas %}<div class="aviso-pruebas" role="note"><svg aria-hidden="true"><use href="#i-alerta"/></svg><span><strong>Modo de pruebas.</strong> Esta cuenta ve todos los paneles y no usa dos pasos. Desactívala antes de la entrega.</span></div>{% endif %}
 
 <div class="estado-conexion" id="estado-conexion" role="status" aria-live="polite">
   Sin conexión. Los formularios se guardan en este dispositivo y se envían cuando vuelva la señal.

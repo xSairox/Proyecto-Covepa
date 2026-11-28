@@ -16,7 +16,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from auditoria import services as auditoria
 from core.cloudinary_service import ActivoInvalido, obtener_servicio
-from core.permisos import TECNICO_EXTERNO, TECNICO_INTERNO, codigo_perfil
+from core.permisos import TECNICO_EXTERNO, TECNICO_INTERNO, codigo_perfil, tiene_acceso
 from mantenciones import services
 
 logger = logging.getLogger("covepa.api")
@@ -36,7 +36,7 @@ def api_perfil(*codigos: str):
         def envoltura(request, *args, **kwargs):
             if not request.user.is_authenticated:
                 return _error(401, "Sesión vencida: vuelve a iniciar sesión.")
-            if codigo_perfil(request.user) not in codigos:
+            if not tiene_acceso(request.user, codigos):
                 auditoria.registrar(
                     request.user, auditoria.ACCESO_DENEGADO, "api", detalle={"ruta": request.path, "metodo": request.method}, request=request
                 )

@@ -15,6 +15,7 @@ TECNICO_INTERNO = "tecnico_interno"
 TECNICO_EXTERNO = "tecnico_externo"
 TRABAJADOR = "trabajador"
 AUDITOR = "auditor"
+SUPERUSUARIO = "superusuario"  # cuenta de pruebas: NO forma parte de los cinco perfiles del informe
 
 TECNICOS = (TECNICO_INTERNO, TECNICO_EXTERNO)
 PERFILES_2FA = (JEFATURA, AUDITOR)  # verificación en dos pasos obligatoria
@@ -43,11 +44,34 @@ PERFILES = {
 }
 
 
+# Cuenta de pruebas con acceso a todos los paneles (se crea con `manage.py crear_superusuario`).
+# Reúne los permisos de los cinco perfiles y solo funciona mientras MODO_PRUEBAS esté activo.
+PERFIL_SUPERUSUARIO = {
+    "nombre": "Superusuario (pruebas)",
+    "permisos": sorted({permiso for datos in PERFILES.values() for permiso in datos["permisos"]}),
+}
+
+
+def modo_pruebas() -> bool:
+    from django.conf import settings
+
+    return bool(getattr(settings, "MODO_PRUEBAS", False))
+
+
 def codigo_perfil(usuario) -> str | None:
     if not getattr(usuario, "is_authenticated", False):
         return None
     perfil = getattr(usuario, "perfil", None)
     return perfil.codigo if perfil else None
+
+
+def es_superusuario(usuario) -> bool:
+    """La cuenta de pruebas vale solo con MODO_PRUEBAS activo; apagado, es una cuenta inerte."""
+    return codigo_perfil(usuario) == SUPERUSUARIO and modo_pruebas()
+
+
+def tiene_acceso(usuario, codigos) -> bool:
+    return codigo_perfil(usuario) in codigos or es_superusuario(usuario)
 
 
 def redirect_to_login(*args, **kwargs):
@@ -79,7 +103,7 @@ def perfil_requerido(*codigos: str):
         def envoltura(request, *args, **kwargs):
             if not request.user.is_authenticated:
                 return redirect_to_login(request.get_full_path())
-            if codigo_perfil(request.user) not in codigos:
+            if not tiene_acceso(request.user, codigos):
                 _denegar(request, f"Perfil sin acceso (requiere: {', '.join(codigos)}).")
             return vista(request, *args, **kwargs)
 
@@ -96,6 +120,6 @@ class PerfilRequeridoMixin:
     def dispatch(self, request, *args, **kwargs):
         if not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path())
-        if codigo_perfil(request.user) not in self.perfiles:
+        if not tiene_acceso(request.user, self.perfiles):
             _denegar(request, f"Perfil sin acceso (requiere: {', '.join(self.perfiles)}).")
         return super().dispatch(request, *args, **kwargs)

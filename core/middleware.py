@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from django.conf import settings
+from django.contrib.auth import logout
 from django.shortcuts import redirect
 from django.urls import reverse
 
-from core.permisos import PERFILES_2FA, TECNICOS, codigo_perfil
+from core.permisos import PERFILES_2FA, SUPERUSUARIO, TECNICOS, codigo_perfil, modo_pruebas
 
 # Rutas accesibles sin haber completado el segundo paso
-_RUTAS_LIBRES_2FA = ("/cuentas/2fa/", "/cuentas/logout/", "/static/", "/sw.js", "/manifest.webmanifest", "/salud/", "/cron/")
+_RUTAS_LIBRES_2FA = ("/cuentas/2fa/", "/cuentas/login/", "/cuentas/logout/", "/static/", "/sw.js", "/manifest.webmanifest", "/salud/", "/cron/")
 
 CSP = (
     "default-src 'self'; "
@@ -26,7 +27,7 @@ CSP = (
 class PerfilSesionMiddleware:
     """Aplica la duración de sesión según el perfil y exige el segundo paso a jefatura y auditor.
 
-    - Técnicos: la sesión dura la jornada (12 h) porque trabajan en terreno y sin señal.
+    - Técnicos (y la cuenta de pruebas): la sesión dura la jornada (12 h) porque trabajan en terreno y sin señal.
     - Resto de perfiles: cierre automático tras 30 minutos de inactividad.
     """
 
@@ -38,7 +39,11 @@ class PerfilSesionMiddleware:
         if usuario.is_authenticated:
             codigo = codigo_perfil(usuario)
             politicas = settings.POLITICAS
-            if codigo in TECNICOS:
+            if codigo == SUPERUSUARIO and not modo_pruebas():
+                # Se apagó el modo de pruebas: la cuenta queda inerte y la sesión abierta se cierra
+                logout(request)
+                return redirect(reverse("cuentas:login"))
+            if codigo in TECNICOS or codigo == SUPERUSUARIO:
                 request.session.set_expiry(politicas["SESION_TECNICO_HORAS"] * 3600)
             else:
                 request.session.set_expiry(politicas["SESION_STAFF_MIN"] * 60)

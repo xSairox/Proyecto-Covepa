@@ -14,7 +14,7 @@
 <ul class="lista">
   {% for p in planes %}
   <li><a class="item item--{% if p.activo %}{{ p.dias_para_vencer|tono_dias }}{% else %}neutro{% endif %}" href="{% url 'mantenciones:plan_editar' p.pk %}">
-    <span class="item__titulo">{{ p.actividad }} · <span class="codigo">{{ p.equipo.codigo }}</span></span>
+    <span class="item__titulo">{{ p.actividad }}<span class="codigo">{{ p.equipo.codigo }}</span></span>
     <span class="item__meta">Cada {{ p.frecuencia_dias }} días · {{ p.plantilla.nombre }}</span>
     <span class="item__lado">{% if p.activo %}<span class="chip chip--{{ p.dias_para_vencer|tono_dias }}">{{ p.dias_para_vencer|texto_dias }}</span>{% else %}<span class="chip">Inactivo</span>{% endif %}</span>
   </a></li>

@@ -47,6 +47,35 @@ class PWAEstatica(unittest.TestCase):
         self.assertIn("'/mantenciones/registrar/'", app)
         self.assertIn("controllerchange", app)
 
+    def test_sin_conexion_se_avisa_en_vez_de_mostrar_un_error(self):
+        """Cada camino hacia una pantalla no disponible sin señal termina en el mismo mensaje amable."""
+        mensaje = "no está disponible sin conexión"
+        self.assertIn(mensaje, _leer("templates/core/offline.html"))
+        self.assertIn(mensaje, _leer("core/pwa/sw.js"))  # respuesta de último recurso: HTML, no texto plano
+        sw = _leer("core/pwa/sw.js")
+        self.assertIn("PAGINA_SIN_CONEXION", sw)
+        self.assertNotIn("new Response('Sin conexión'", sw)
+        app = _leer("static/js/app.js")
+        self.assertIn(mensaje, app)                       # enlaces y formularios GET
+        self.assertIn("necesita conexión", app)           # formularios que envían datos
+        self.assertIn("COVEPA.avisar", app)
+        self.assertIn("data-reintentar", app)
+        self.assertIn("data-volver", app)
+        self.assertIn("data-reintentar", _leer("templates/core/offline.html"))
+
+    def test_los_formularios_propios_no_se_bloquean_sin_conexion(self):
+        """Registrar una mantención sin señal debe seguir funcionando: su manejador llama a preventDefault primero."""
+        self.assertIn("ev.defaultPrevented", _leer("static/js/app.js"))
+        registrar = _leer("static/js/registrar.js")
+        self.assertRegex(registrar, r"async function guardar\(ev\) \{\s*ev\.preventDefault\(\);")
+
+    def test_la_pantalla_sin_conexion_no_muestra_datos_de_ninguna_persona(self):
+        """Se guarda una sola copia para todos los usuarios del dispositivo: debe ser genérica."""
+        html = _leer("templates/core/offline.html")
+        self.assertIn('{% extends "base_ingreso.html" %}', html)
+        for dato in ("user.", "request.user", "perfil_codigo", "nav_items"):
+            self.assertNotIn(dato, html)
+
     def test_la_app_registra_el_service_worker_en_la_raiz(self):
         self.assertRegex(_leer("static/js/app.js"), r"serviceWorker\.register\('/sw\.js', \{ scope: '/' \}\)")
 

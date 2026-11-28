@@ -8,14 +8,22 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404
 
 from auditoria import services as auditoria
-from core.permisos import AUDITOR, JEFATURA, TECNICO_EXTERNO, TECNICO_INTERNO, TRABAJADOR, codigo_perfil
+from core.permisos import (
+    AUDITOR,
+    JEFATURA,
+    SUPERUSUARIO,
+    TECNICO_EXTERNO,
+    TECNICO_INTERNO,
+    TRABAJADOR,
+    codigo_perfil,
+)
 from inventario.models import Equipo
 
 
 def equipos_visibles(usuario):
     base = Equipo.objects.select_related("categoria", "sucursal")
     codigo = codigo_perfil(usuario)
-    if codigo in (JEFATURA, AUDITOR):
+    if codigo in (JEFATURA, AUDITOR, SUPERUSUARIO):
         return base.filter(sucursal_id=usuario.sucursal_id) if usuario.sucursal_id else base
     if codigo in (TECNICO_INTERNO, TRABAJADOR):
         return base.filter(sucursal_id=usuario.sucursal_id) if usuario.sucursal_id else base.none()

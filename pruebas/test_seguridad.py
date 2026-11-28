@@ -98,6 +98,28 @@ class DosPasos(BaseTest):
             self.assertEqual(r.status_code, 302, ruta)
             self.assertIn("/cuentas/2fa/", r["Location"])
 
+    def test_con_el_segundo_paso_pendiente_se_puede_volver_al_ingreso_y_entrar_con_otra_cuenta(self):
+        self.client.force_login(self.jefa)  # inició sesión pero no completó el segundo paso
+        r = self.client.get(reverse("cuentas:login"))
+        self.assertEqual(r.status_code, 200)  # ve el formulario, no es enviada otra vez al 2FA
+        self.assertNotIn("_auth_user_id", self.client.session)  # la sesión a medias se descartó
+
+        self.client.force_login(self.jefa)
+        r = self.client.post(reverse("cuentas:login"), {"correo": self.tecnico.correo, "password": CLAVE})
+        self.assertEqual(r.status_code, 302)
+        self.assertNotIn("/cuentas/2fa/", r["Location"])
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.tecnico.pk)
+        self.assertEqual(self.client.get(reverse("inicio")).status_code, 302)  # el técnico llega a su inicio
+        self.assertEqual(self.client.get(reverse("mantenciones:inicio")).status_code, 200)
+
+    def test_una_sesion_completa_que_abre_el_ingreso_va_al_inicio(self):
+        self.entrar(self.jefa)
+        self.assertRedirects(self.client.get(reverse("cuentas:login")), reverse("inicio"), fetch_redirect_response=False)
+
+    def test_el_pendiente_de_dos_pasos_sigue_bloqueado_en_el_resto_de_la_aplicacion(self):
+        self.client.force_login(self.jefa)
+        self.assertIn("/cuentas/2fa/", self.client.get("/panel/")["Location"])
+
     def test_el_tecnico_no_necesita_segundo_paso(self):
         self.client.force_login(self.tecnico)
         self.assertEqual(self.client.get("/mantenciones/inicio/").status_code, 200)

@@ -18,6 +18,7 @@ from core.mongo import obtener_repo
 from core.permisos import (
     AUDITOR,
     JEFATURA,
+    SUPERUSUARIO,
     TECNICO_EXTERNO,
     TECNICO_INTERNO,
     TRABAJADOR,
@@ -39,6 +40,7 @@ def inicio(request):
         TECNICO_EXTERNO: "mantenciones:inicio",
         TRABAJADOR: "tickets:lista",
         AUDITOR: "auditoria:lista",
+        SUPERUSUARIO: "panel",
     }
     return redirect(destinos.get(codigo_perfil(request.user), "cuentas:perfil"))
 

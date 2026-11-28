@@ -23,6 +23,14 @@ const PAGINAS_GUARDABLES = [
 ];
 const NUNCA = [/^\/api\//, /^\/gestion-interna\//, /^\/cuentas\//, /^\/auditoria\//, /^\/salud\//, /^\/cron\//];
 
+// Último recurso si ni siquiera la pantalla "/offline/" está guardada: un aviso simple, nunca un error técnico
+const PAGINA_SIN_CONEXION = '<!doctype html><html lang="es-CL"><head><meta charset="utf-8">'
+  + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Función no disponible sin conexión</title></head>'
+  + '<body style="font:16px/1.5 system-ui,sans-serif;max-width:420px;margin:15vh auto;padding:0 20px;color:#25241F">'
+  + '<h1 style="font-size:1.4rem">Esta función no está disponible sin conexión</h1>'
+  + '<p>Necesitas internet para abrir esta pantalla. Tus mantenciones registradas sin señal siguen guardadas en este dispositivo.</p>'
+  + '<p><a href="/" style="color:#B8352F">Ir al inicio</a></p></body></html>';
+
 const esGuardable = (ruta) => PAGINAS_GUARDABLES.some((r) => r.test(ruta)) && !NUNCA.some((r) => r.test(ruta));
 
 async function respuestaCacheable(respuesta) {
@@ -100,7 +108,7 @@ async function navegacion(peticion) {
     const inicio = url.pathname === '/' ? await cache.match('/mantenciones/inicio/') : null;
     const copia = (await cache.match(url.pathname)) || inicio || (await cache.match('/offline/'));
     if (copia) return copia;
-    return new Response('Sin conexión', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    return new Response(PAGINA_SIN_CONEXION, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
   }
 }
 

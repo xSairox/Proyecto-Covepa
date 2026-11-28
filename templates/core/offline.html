@@ -1,7 +1,17 @@
 {% extends "base_ingreso.html" %}
-{% block titulo %}Sin conexión · COVEPA{% endblock %}
+{% block titulo %}Función no disponible sin conexión · COVEPA{% endblock %}
 {% block contenido %}
-<h1>Sin conexión</h1>
-<p>Esta página no está guardada en el dispositivo. Tus mantenciones registradas sin señal siguen guardadas y se enviarán cuando vuelva la conexión.</p>
-<a class="boton boton--bloque" href="/mantenciones/inicio/">Ir a mis mantenciones</a>
+<div class="estado-icono"><svg aria-hidden="true"><use href="#i-sin-senal"/></svg></div>
+<h1>Esta función no está disponible sin conexión</h1>
+<p>Necesitas internet para abrir esta pantalla. Mientras no tengas señal puedes seguir trabajando con lo que ya está guardado en tu dispositivo:</p>
+<ul class="lista-chequeo">
+  <li>Ver tus mantenciones pendientes.</li>
+  <li>Registrar mantenciones: se envían solas cuando vuelva la señal.</li>
+  <li>Revisar los tickets y registros que ya abriste.</li>
+</ul>
+<div class="acciones acciones--columna">
+  <a class="boton boton--bloque" href="/">Ir al inicio</a>
+  <button class="boton boton--secundario boton--bloque" type="button" data-reintentar>Reintentar</button>
+  <button class="boton boton--secundario boton--bloque" type="button" data-volver>Volver</button>
+</div>
 {% endblock %}

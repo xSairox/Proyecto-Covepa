@@ -6,6 +6,8 @@ historial del ticket, en las notificaciones y en la auditoría, todo dentro de u
 
 from __future__ import annotations
 
+from functools import wraps
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
@@ -17,10 +19,12 @@ from core.cloudinary_service import ActivoInvalido, obtener_servicio
 from core.permisos import (
     AUDITOR,
     JEFATURA,
+    SUPERUSUARIO,
     TECNICO_EXTERNO,
     TECNICO_INTERNO,
     TRABAJADOR,
     codigo_perfil,
+    es_superusuario,
 )
 from core.validators import ErrorValidacion
 from inventario.selectors import equipos_visibles
@@ -35,7 +39,7 @@ from tickets.validacion import normalizar_documentos, normalizar_materiales
 def tickets_visibles(usuario):
     base = Ticket.objects.select_related("equipo", "solicitante", "tecnico")
     codigo = codigo_perfil(usuario)
-    if codigo == AUDITOR:
+    if codigo in (AUDITOR, SUPERUSUARIO):
         return base
     if codigo == JEFATURA:
         if usuario.sucursal_id:
@@ -70,19 +74,47 @@ def tecnicos_elegibles(ticket: Ticket):
 # --------------------------------------------------------------------------- utilidades internas
 
 
+class _AccesoDenegado(PermissionDenied):
+    """PermissionDenied que lleva consigo el evento de auditoría.
+
+    Las acciones corren dentro de `transaction.atomic`; si el evento se escribiera ahí mismo, el error lo
+    deshacería junto con todo lo demás y el intento no quedaría registrado. Por eso se escribe al salir de la
+    transacción (ver `_audita_denegaciones`)."""
+
+    def __init__(self, mensaje: str, actor, entidad: str, entidad_id, detalle: dict):
+        super().__init__(mensaje)
+        self.evento = (actor, entidad, entidad_id, detalle)
+
+
+def _audita_denegaciones(accion):
+    """Debe ir POR FUERA de `@transaction.atomic`: registra el acceso denegado cuando la transacción ya se deshizo."""
+
+    @wraps(accion)
+    def envoltura(*args, **kwargs):
+        try:
+            return accion(*args, **kwargs)
+        except _AccesoDenegado as exc:
+            actor, entidad, entidad_id, detalle = exc.evento
+            request = kwargs.get("request") or next((a for a in args if hasattr(a, "META")), None)
+            auditoria.registrar(actor, auditoria.ACCESO_DENEGADO, entidad, entidad_id, detalle, request)
+            raise
+
+    return envoltura
+
+
 def _exigir_permiso(actor, permiso: str, ticket: Ticket | None = None):
     if not actor.tiene_permiso(permiso):
-        auditoria.registrar(
-            actor, auditoria.ACCESO_DENEGADO, "ticket", ticket.pk if ticket else None, {"permiso": permiso}
+        raise _AccesoDenegado(
+            f"Falta el permiso {permiso}.", actor, "ticket", ticket.pk if ticket else None, {"permiso": permiso}
         )
-        raise PermissionDenied(f"Falta el permiso {permiso}.")
 
 
 def _exigir_tecnico_asignado(actor, ticket: Ticket):
     _exigir_permiso(actor, "tickets.ejecutar", ticket)
-    if ticket.tecnico_id != actor.pk:
-        auditoria.registrar(actor, auditoria.ACCESO_DENEGADO, "ticket", ticket.pk, {"motivo": "no es el técnico asignado"})
-        raise PermissionDenied("Este ticket está asignado a otro técnico.")
+    if ticket.tecnico_id != actor.pk and not es_superusuario(actor):  # la cuenta de pruebas puede actuar por cualquier técnico
+        raise _AccesoDenegado(
+            "Este ticket está asignado a otro técnico.", actor, "ticket", ticket.pk, {"motivo": "no es el técnico asignado"}
+        )
 
 
 def _cambiar_estado(ticket: Ticket, nuevo: str, actor, observacion: str = "", request=None) -> None:
@@ -107,13 +139,15 @@ def _url(ticket: Ticket) -> str:
 # --------------------------------------------------------------------------- acciones
 
 
+@_audita_denegaciones
 @transaction.atomic
 def crear_ticket(solicitante, tipo: str, descripcion: str, equipo=None, request=None) -> Ticket:
     """HU-06: queda en Pendiente de aprobación y avisa a la jefatura."""
     _exigir_permiso(solicitante, "tickets.crear")
     if equipo is not None and not equipos_visibles(solicitante).filter(pk=equipo.pk).exists():
-        auditoria.registrar(solicitante, auditoria.ACCESO_DENEGADO, "equipo", equipo.pk, {"via": "ticket"}, request)
-        raise PermissionDenied("No puedes reportar fallas de un equipo que no puedes ver.")
+        raise _AccesoDenegado(
+            "No puedes reportar fallas de un equipo que no puedes ver.", solicitante, "equipo", equipo.pk, {"via": "ticket"}
+        )
     if not descripcion.strip():
         raise ValidationError("Describe la falla.")
     ticket = Ticket.objects.create(solicitante=solicitante, tipo=tipo, descripcion=descripcion.strip(), equipo=equipo)
@@ -126,6 +160,7 @@ def crear_ticket(solicitante, tipo: str, descripcion: str, equipo=None, request=
     return ticket
 
 
+@_audita_denegaciones
 @transaction.atomic
 def aprobar(ticket: Ticket, actor, tecnico, request=None) -> None:
     """HU-07: aprueba y asigna a un técnico; la asignación le avisa."""
@@ -139,6 +174,7 @@ def aprobar(ticket: Ticket, actor, tecnico, request=None) -> None:
     notificar([ticket.solicitante], f"Tu ticket {ticket.numero} fue aprobado.", _url(ticket), f"ticket-{ticket.pk}-aprobado")
 
 
+@_audita_denegaciones
 @transaction.atomic
 def rechazar(ticket: Ticket, actor, motivo: str, request=None) -> None:
     _exigir_permiso(actor, "tickets.aprobar", ticket)
@@ -148,6 +184,7 @@ def rechazar(ticket: Ticket, actor, motivo: str, request=None) -> None:
     notificar([ticket.solicitante], f"Tu ticket {ticket.numero} fue rechazado: {ticket.motivo_rechazo[:100]}", _url(ticket), f"ticket-{ticket.pk}-rechazado")
 
 
+@_audita_denegaciones
 @transaction.atomic
 def iniciar(ticket: Ticket, actor, request=None) -> None:
     _exigir_tecnico_asignado(actor, ticket)
@@ -156,6 +193,7 @@ def iniciar(ticket: Ticket, actor, request=None) -> None:
     ticket.save(update_fields=["estado", "inicio_trabajo"])
 
 
+@_audita_denegaciones
 @transaction.atomic
 def realizar(ticket: Ticket, actor, materiales_bruto, documentos_bruto, observacion: str = "", request=None) -> None:
     """HU-08: cierra el trabajo con inicio, término, materiales y documentos de respaldo."""
@@ -200,6 +238,7 @@ def realizar(ticket: Ticket, actor, materiales_bruto, documentos_bruto, observac
     )
 
 
+@_audita_denegaciones
 @transaction.atomic
 def cerrar(ticket: Ticket, actor, request=None) -> None:
     _exigir_permiso(actor, "tickets.cerrar", ticket)
@@ -208,6 +247,7 @@ def cerrar(ticket: Ticket, actor, request=None) -> None:
     notificar([ticket.tecnico, ticket.solicitante], f"El ticket {ticket.numero} fue cerrado.", _url(ticket), f"ticket-{ticket.pk}-cerrado")
 
 
+@_audita_denegaciones
 @transaction.atomic
 def devolver(ticket: Ticket, actor, observacion: str, request=None) -> None:
     """La jefatura devuelve el ticket al técnico con observaciones."""

@@ -231,6 +231,16 @@ class CP09_VideoMayorA30Segundos(BaseTest):
         r = self.sincronizar(self.documento(evidencias=[self.foto("f-2"), evidencia]))
         self.assertEqual(r.status_code, 400)
 
+    def test_declarar_mas_de_30_segundos_no_sirve_para_borrar_un_video_valido(self):
+        """El borrado se decide con lo que informa Cloudinary, no con lo que declara el celular."""
+        self.entrar(self.tecnico)
+        valido = self.video("video-valido", duracion=12)
+        valido["duracion_seg"] = 99  # miente para intentar que se elimine un archivo que cumple los límites
+        r = self.sincronizar(self.documento(evidencias=[self.foto("f-6"), valido]))
+        self.assertEqual(r.status_code, 400)
+        self.assertNotIn("video-valido", self.nube.eliminados)
+        self.assertIn("video-valido", self.nube.activos)
+
     def test_video_de_30_segundos_se_acepta(self):
         self.entrar(self.tecnico)
         r = self.sincronizar(self.documento(evidencias=[self.foto("f-3"), self.video("video-ok", duracion=30)]))

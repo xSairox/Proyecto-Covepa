@@ -9,6 +9,8 @@ Se combinan tres niveles. Las pruebas **automáticas** (Django `TestCase` y `uni
 
 Cada caso parte de datos de demostración (`python manage.py seed_demo`) y se registra con su resultado esperado y el obtenido.
 
+Para recorrer todos los paneles con una sola cuenta existe un **superusuario de pruebas** (`python manage.py crear_superusuario`). Solo funciona mientras `MODO_PRUEBAS=True` y no reemplaza a los cinco perfiles: las pruebas de permisos (CP02, CP06 y CP07) se ejecutan siempre con los perfiles reales. Al terminar, se apaga la variable y se desactiva la cuenta (`--desactivar`).
+
 ## 9.2 Casos de prueba
 
 | ID | Tipo | Descripción | Herramienta | Modo | Resultado esperado | Estado |

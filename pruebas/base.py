@@ -6,7 +6,7 @@ import json
 import uuid
 from datetime import timedelta
 
-from django.test import Client, TestCase, override_settings
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from core.cloudinary_service import CloudinaryFalso, fijar_servicio

@@ -13,6 +13,7 @@ from core.permisos import (
     TECNICO_INTERNO,
     TRABAJADOR,
     PerfilRequeridoMixin,
+    es_superusuario,
     perfil_requerido,
 )
 from tickets import estados, services
@@ -80,7 +81,7 @@ def ticket_nuevo(request):
 def ticket_detalle(request, pk):
     ticket = _ticket_o_403(request, pk)
     u = request.user
-    es_asignado = ticket.tecnico_id == u.pk
+    es_asignado = ticket.tecnico_id == u.pk or es_superusuario(u)
     contexto = {
         "ticket": ticket,
         "historial": ticket.historial.select_related("usuario"),

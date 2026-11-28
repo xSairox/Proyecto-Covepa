@@ -23,7 +23,7 @@ from django.utils import timezone
 from auditoria import services as auditoria
 from core.cloudinary_service import ActivoInvalido, obtener_servicio
 from core.mongo import obtener_repo
-from core.validators import ErrorValidacion, validar_formulario
+from core.validators import MAX_EVIDENCIAS, ErrorValidacion, validar_formulario
 from inventario.models import Equipo
 from inventario.selectors import equipos_visibles
 from mantenciones.models import PlanMantencion, Plantilla, RegistroMantencion
@@ -92,6 +92,47 @@ def _resolver_plantilla(payload: dict, equipo: Equipo) -> tuple[Plantilla, int, 
     return plantilla, numero, version
 
 
+def _eliminar_de_cloudinary(nube, public_id: str, tipo: str) -> None:
+    try:
+        nube.eliminar(public_id, tipo)
+    except Exception:  # noqa: BLE001 - no debe tapar el motivo real del rechazo
+        logger.warning("No se pudo eliminar %s de Cloudinary", public_id)
+
+
+def _declara_exceso(ev, politicas: dict) -> bool:
+    """¿El celular dice que este archivo supera el peso o la duración máximos?"""
+    if not isinstance(ev, dict):
+        return False
+    duracion, peso = ev.get("duracion_seg"), ev.get("peso_kb")
+    if ev.get("tipo") == "video" and isinstance(duracion, (int, float)) and duracion > politicas["VIDEO_MAX_SEG"]:
+        return True
+    limite_mb = politicas["VIDEO_MAX_MB"] if ev.get("tipo") == "video" else politicas["FOTO_MAX_MB"]
+    return isinstance(peso, (int, float)) and peso > limite_mb * 1024
+
+
+def _descartar_archivos_fuera_de_limite(evidencias, politicas: dict) -> None:
+    """Un formulario rechazado por los límites no debe dejar el archivo en Cloudinary (CP09).
+
+    El celular puede declarar cualquier cosa: no se borra por lo que dice, sino por lo que Cloudinary informa.
+    Así nadie puede pedir el borrado de un archivo válido (o ajeno) declarando una duración falsa."""
+    if not isinstance(evidencias, list):
+        return
+    nube = obtener_servicio()
+    for ev in evidencias[:MAX_EVIDENCIAS]:
+        if not _declara_exceso(ev, politicas):
+            continue
+        public_id, tipo = ev.get("public_id"), ev.get("tipo")
+        if not isinstance(public_id, str) or tipo not in ("foto", "video"):
+            continue
+        try:
+            nube.verificar_activo(public_id, tipo)
+        except ActivoInvalido as exc:
+            if exc.excede_limite:
+                _eliminar_de_cloudinary(nube, public_id, tipo)
+        except Exception:  # noqa: BLE001 - Cloudinary sin respuesta: se conserva y se deja constancia
+            logger.warning("No se pudo verificar %s en Cloudinary tras rechazar el formulario", public_id)
+
+
 def _verificar_evidencias(evidencias: list[dict]) -> list[dict]:
     """Comprueba en Cloudinary que cada archivo exista, esté en la carpeta autorizada y cumpla los límites.
 
@@ -108,11 +149,8 @@ def _verificar_evidencias(evidencias: list[dict]) -> list[dict]:
             real = nube.verificar_activo(ev["public_id"], ev["tipo"])
         except ActivoInvalido as exc:
             errores.append(f"Evidencia {pos} ({ev['campo']}): {exc}")
-            if "supera" in str(exc) or "dura más" in str(exc):  # archivo fuera de límites: no se conserva
-                try:
-                    nube.eliminar(ev["public_id"], ev["tipo"])
-                except Exception:  # noqa: BLE001
-                    logger.warning("No se pudo eliminar %s de Cloudinary", ev["public_id"])
+            if exc.excede_limite:  # archivo fuera de límites: no se conserva
+                _eliminar_de_cloudinary(nube, ev["public_id"], ev["tipo"])
             continue
         verificadas.append({**ev, "url": real.url, "peso_kb": real.peso_kb, "duracion_seg": real.duracion_seg})
     if errores:
@@ -169,6 +207,7 @@ def sincronizar_formulario(payload, usuario, request=None) -> ResultadoSync:
             prefijo_url=nube.prefijo_url,
         )
     except ErrorValidacion as exc:
+        _descartar_archivos_fuera_de_limite(payload.get("evidencias"), politicas)
         auditoria.registrar(
             usuario,
             auditoria.MANTENCION_RECHAZADA,

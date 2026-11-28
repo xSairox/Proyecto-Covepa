@@ -1,9 +1,17 @@
 from django import forms
 from django.conf import settings
 from django.contrib.auth import authenticate
+from django.db import models
 
 from core.forms import EstiloFormMixin
-from core.permisos import TECNICO_EXTERNO, TECNICO_INTERNO, TRABAJADOR
+from core.permisos import (
+    SUPERUSUARIO,
+    TECNICO_EXTERNO,
+    TECNICO_INTERNO,
+    TRABAJADOR,
+    codigo_perfil,
+    modo_pruebas,
+)
 from cuentas import services
 from cuentas.models import Perfil, Usuario
 
@@ -36,6 +44,8 @@ class FormularioLogin(EstiloFormMixin, forms.Form):
                     f"Demasiados intentos fallidos: la cuenta quedó bloqueada por {settings.POLITICAS['BLOQUEO_MIN']} minutos."
                 )
             raise forms.ValidationError("Correo o contraseña incorrectos.")
+        if codigo_perfil(usuario) == SUPERUSUARIO and not modo_pruebas():
+            raise forms.ValidationError("La cuenta de pruebas está desactivada: define MODO_PRUEBAS=True en el servidor.")
         self.usuario = usuario
         return datos
 
@@ -59,6 +69,16 @@ class FormularioUsuario(EstiloFormMixin, forms.ModelForm):
         model = Usuario
         fields = ["nombre", "apellido", "correo", "perfil", "sucursal", "empresa_externa"]
         labels = {"sucursal": "Sucursal", "empresa_externa": "Empresa externa"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # El perfil de pruebas no se puede asignar desde la pantalla de usuarios (solo lo crea el comando
+        # `crear_superusuario`); una cuenta que ya lo tiene lo conserva al editarla.
+        perfiles = Perfil.objects.exclude(codigo=SUPERUSUARIO)
+        actual = getattr(self.instance, "perfil_id", None)
+        if actual:
+            perfiles = Perfil.objects.filter(models.Q(pk=actual) | ~models.Q(codigo=SUPERUSUARIO))
+        self.fields["perfil"].queryset = perfiles
 
     def clean_correo(self):
         return self.cleaned_data["correo"].strip().lower()

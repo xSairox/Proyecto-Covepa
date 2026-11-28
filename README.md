@@ -72,6 +72,7 @@ Copia *Cloud name*, *API key* y *API secret* del panel. Las fotos y los videos s
 pytest core/tests                  # sin base de datos; corren en cualquier equipo con Python
 python manage.py test pruebas      # casos CP01–CP09, tickets, permisos, auditoría, PWA
 python manage.py verificar_integridad   # compara PostgreSQL y MongoDB (ids de formularios)
+python manage.py crear_superusuario                   # cuenta de pruebas con acceso a todos los paneles (ver sección 6)
 python manage.py diagnostico_registro tecnico@covepa.test   # explica por qué a un técnico le sale vacío «Registrar mantención»
 ```
 
@@ -99,14 +100,32 @@ La interfaz es una *Progressive Web App*: se instala en el celular y se abre a p
 
 - **Instalable:** `manifest.webmanifest` (`display: standalone`, íconos 192/512 y *maskable*) y etiquetas para iPhone en `templates/base.html`. En Android/Chrome aparece el botón **Instalar la app** en *Mi perfil* (`static/js/instalar.js`); en iPhone se indican los pasos de *Compartir → Añadir a pantalla de inicio*.
 - **Sin conexión:** `core/pwa/sw.js` (service worker, servido desde `/sw.js`) guarda los archivos estáticos y las pantallas de terreno (*Mis mantenciones* y *Registrar mantención*); la app las guarda por adelantado al abrir el inicio con señal, así que el técnico debe abrir la app con señal al menos una vez (y de nuevo después de cada actualización).
+- **Qué pasa con lo que no funciona sin señal** (avisos, equipos, historial, perfil, enviar formularios al servidor): no se abre una pantalla de error. Al tocar el enlace aparece el mensaje *«Esta función no está disponible sin conexión»* y la persona se queda donde estaba; si la dirección se abre directo, se muestra una pantalla con ese mismo mensaje y botones para ir al inicio, reintentar o volver (`templates/core/offline.html`, `static/js/app.js`). Las pantallas ya abiertas con señal (tickets y registros) se pueden volver a ver.
 - **Cola de envío:** los formularios se guardan en IndexedDB (`static/js/db.js`, `sync.js`) y se envían al volver la señal, sin duplicarse (identificador UUID).
 - Requiere HTTPS (Vercel lo entrega) o `localhost`.
 
-## 6. Seguridad (resumen)
+## 6. Cuenta de pruebas (superusuario)
+
+Para probar todos los paneles con una sola cuenta existe un **superusuario de pruebas**: reúne los permisos de jefatura, técnico, trabajador y auditor, entra **sin verificación en dos pasos**, puede actuar como el técnico asignado a un ticket y abre la administración interna (`/gestion-interna/`). No es uno de los cinco perfiles del informe: es una herramienta de prueba que **está apagada por defecto**.
+
+```bash
+python manage.py crear_superusuario                    # pide la contraseña; si la dejas vacía, genera una al azar
+python manage.py crear_superusuario --correo yo@covepa.test --clave "MiClave2026ok"
+python manage.py crear_superusuario --desactivar       # al terminar las pruebas
+```
+
+1. Ejecuta el comando con tu `.env` apuntando a Neon (igual que `migrate`). La contraseña no está en el código: la eliges tú o se muestra una sola vez.
+2. Define `MODO_PRUEBAS=True` en *Vercel → Settings → Environment Variables* y vuelve a desplegar. **Sin esa variable la cuenta no puede iniciar sesión** y cualquier sesión abierta se cierra.
+3. Entra con `superusuario@covepa.test` (o el correo que hayas usado). Verás el aviso "Modo de pruebas" en la parte superior.
+4. **Antes de la entrega o del uso real:** quita `MODO_PRUEBAS` (o ponla en `False`) y ejecuta `--desactivar`. Los dos pasos de jefatura y auditor siguen siendo obligatorios como indica el informe (8.2).
+
+El repositorio es público: no escribas la contraseña de esta cuenta en archivos del proyecto.
+
+## 7. Seguridad (resumen)
 
 Contraseñas de 10 o más caracteres con letras y números; bloqueo de 15 minutos tras 5 intentos; verificación en dos pasos obligatoria para jefatura y auditor; sesión de 12 h para técnicos y 30 min para el resto; enlaces de invitación y recuperación de un solo uso (24 h y 1 h); control de acceso por perfil y por equipo asignado (403 y auditoría ante cualquier intento ajeno); auditoría que no se puede editar ni borrar; CSP estricta sin JavaScript en línea; token CSRF en toda la API.
 
-## 7. Límites conocidos
+## 8. Límites conocidos
 
 - La sincronización corre mientras la app está abierta o al volver la señal; no usa *Background Sync* (no existe en iPhone).
 - No se incluyen los archivos de la fuente Roboto: si no están instalados, la interfaz usa la fuente del sistema.

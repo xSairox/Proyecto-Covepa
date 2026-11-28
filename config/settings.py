@@ -38,6 +38,9 @@ def env_lista(nombre: str, defecto: str = "") -> list[str]:
 
 DEBUG = env_bool("DEBUG", False)
 TESTING = "test" in sys.argv
+# Cuenta de pruebas con acceso a todos los paneles (`manage.py crear_superusuario`). Apagado por defecto:
+# mientras no se active, esa cuenta no puede iniciar sesión. Desactívalo antes de la entrega o del uso real.
+MODO_PRUEBAS = env_bool("MODO_PRUEBAS", False)
 BUILD = "collectstatic" in sys.argv  # Vercel ejecuta collectstatic durante el build
 
 # --------------------------------------------------------------------------- seguridad

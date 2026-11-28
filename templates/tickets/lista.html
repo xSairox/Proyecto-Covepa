@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load covepa %}
 {% block titulo %}Tickets · COVEPA{% endblock %}
+{% block ancho %}contenedor--ancho{% endblock %}
 {% block contenido %}
 <div class="titulo-pagina">
   <h1>{% if perfil_codigo == "trabajador" %}Mis tickets{% else %}Tickets{% endif %}</h1>
@@ -17,7 +18,7 @@
   <button class="boton boton--secundario" type="submit">Filtrar</button>
 </form>
 {% if tickets %}
-<ul class="lista">
+<ul class="lista lista--cuadricula">
   {% for t in tickets %}
   <li><a class="item item--{{ t.estado|tono_ticket }}" href="{% url 'tickets:detalle' t.pk %}">
     <span class="item__titulo">{{ t.numero }} <span class="chip chip--{{ t.estado|tono_ticket }}">{{ t.estado }}</span></span>

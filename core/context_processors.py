@@ -2,7 +2,15 @@
 
 from django.urls import NoReverseMatch, reverse
 
-from core.permisos import AUDITOR, JEFATURA, TECNICO_EXTERNO, TECNICO_INTERNO, TRABAJADOR, codigo_perfil
+from core.permisos import (
+    AUDITOR,
+    JEFATURA,
+    SUPERUSUARIO,
+    TECNICO_EXTERNO,
+    TECNICO_INTERNO,
+    TRABAJADOR,
+    codigo_perfil,
+)
 
 # (texto, nombre de la ruta, ícono)
 NAVEGACION = {
@@ -30,6 +38,14 @@ NAVEGACION = {
     AUDITOR: [
         ("Auditoría", "auditoria:lista", "escudo"),
         ("Historial", "mantenciones:historial", "historial"),
+    ],
+    # Cuenta de pruebas: el panel de la jefatura, el trabajo de terreno del técnico, equipos y tickets en una sola barra
+    SUPERUSUARIO: [
+        ("Panel", "panel", "inicio"),
+        ("Terreno", "mantenciones:inicio", "plantilla"),
+        ("Equipos", "inventario:lista", "equipo"),
+        ("Tickets", "tickets:lista", "ticket"),
+        ("Más", "mas", "menu"),
     ],
 }
 
@@ -74,5 +90,7 @@ def navegacion(request):
         "nav_items": elementos,
         "avisos_sin_leer": Notificacion.objects.filter(usuario=usuario, leida=False).count(),
         "perfil_codigo": codigo,
-        "es_tecnico": codigo in (TECNICO_INTERNO, TECNICO_EXTERNO),
+        "es_tecnico": codigo in (TECNICO_INTERNO, TECNICO_EXTERNO, SUPERUSUARIO),
+        "es_jefatura": codigo in (JEFATURA, SUPERUSUARIO),
+        "es_cuenta_de_pruebas": codigo == SUPERUSUARIO,
     }

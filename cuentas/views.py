@@ -40,8 +40,14 @@ class LoginView(FormView):
     form_class = FormularioLogin
 
     def dispatch(self, request, *args, **kwargs):
-        if request.user.is_authenticated:
-            return redirect("inicio")
+        usuario = request.user
+        if usuario.is_authenticated and request.method == "GET":
+            if usuario.perfil.requiere_dos_pasos and not request.session.get("otp_verificado"):
+                # Dejó el segundo paso a medias (por ejemplo, volvió atrás): esa sesión aún no vale, se descarta
+                logout(request)
+            else:
+                return redirect("inicio")
+        # Un POST con credenciales siempre se procesa: login() cambia de cuenta aunque ya hubiera una abierta
         return super().dispatch(request, *args, **kwargs)
 
     def get_form_kwargs(self):

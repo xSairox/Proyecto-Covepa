@@ -19,7 +19,13 @@ TIPOS_RESOURCE = {"foto": "image", "video": "video"}
 
 
 class ActivoInvalido(Exception):
-    """El archivo no existe, no es del tipo esperado o excede los límites."""
+    """El archivo no existe, no es del tipo esperado o excede los límites.
+
+    `excede_limite` es True solo cuando Cloudinary confirmó que el archivo supera el peso o la duración máximos."""
+
+    def __init__(self, mensaje: str, excede_limite: bool = False):
+        super().__init__(mensaje)
+        self.excede_limite = excede_limite
 
 
 @dataclass
@@ -32,14 +38,14 @@ class ResultadoActivo:
 
 def _validar_limites(tipo: str, peso_bytes: int, duracion: float | None, politicas: dict) -> None:
     if tipo == "foto" and peso_bytes > politicas["FOTO_MAX_MB"] * 1024 * 1024:
-        raise ActivoInvalido(f"La foto supera los {politicas['FOTO_MAX_MB']} MB permitidos.")
+        raise ActivoInvalido(f"La foto supera los {politicas['FOTO_MAX_MB']} MB permitidos.", excede_limite=True)
     if tipo == "video":
         if peso_bytes > politicas["VIDEO_MAX_MB"] * 1024 * 1024:
-            raise ActivoInvalido(f"El video supera los {politicas['VIDEO_MAX_MB']} MB permitidos.")
+            raise ActivoInvalido(f"El video supera los {politicas['VIDEO_MAX_MB']} MB permitidos.", excede_limite=True)
         if duracion is None:
             raise ActivoInvalido("No se pudo determinar la duración del video.")
         if duracion > politicas["VIDEO_MAX_SEG"]:
-            raise ActivoInvalido(f"El video dura más de {politicas['VIDEO_MAX_SEG']} segundos.")
+            raise ActivoInvalido(f"El video dura más de {politicas['VIDEO_MAX_SEG']} segundos.", excede_limite=True)
 
 
 class CloudinaryReal:
