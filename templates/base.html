@@ -25,6 +25,7 @@
   data-url-login="{% url 'cuentas:login' %}"
   data-url-offline="{% url 'offline' %}"
   data-es-tecnico="{% if es_tecnico %}1{% else %}0{% endif %}"
+  data-modo-pruebas="{% if modo_pruebas %}1{% else %}0{% endif %}"
   data-usuario-id="{{ user.pk|default:'' }}">
 {% include "partials/iconos.html" %}
 <a class="solo-lectores" href="#contenido">Saltar al contenido</a>
@@ -47,7 +48,8 @@
   <div class="franja" aria-hidden="true"></div>
 </header>
 
-{% if es_cuenta_de_pruebas %}<div class="aviso-pruebas" role="note"><svg aria-hidden="true"><use href="#i-alerta"/></svg><span><strong>Modo de pruebas.</strong> Esta cuenta ve todos los paneles y no usa dos pasos. Desactívala antes de la entrega.</span></div>{% endif %}
+{% if es_cuenta_de_pruebas %}<div class="aviso-pruebas" role="note"><svg aria-hidden="true"><use href="#i-alerta"/></svg><span class="aviso-pruebas__texto"><strong>Modo de pruebas.</strong> Esta cuenta ve todos los paneles y no usa dos pasos. Desactívala antes de la entrega.</span>{% include "partials/simular_conexion.html" %}</div>
+{% elif modo_pruebas %}<div class="aviso-pruebas" role="note"><svg aria-hidden="true"><use href="#i-alerta"/></svg><span class="aviso-pruebas__texto">Servidor de pruebas.</span>{% include "partials/simular_conexion.html" %}</div>{% endif %}
 
 <div class="estado-conexion" id="estado-conexion" role="status" aria-live="polite">
   Sin conexión. Los formularios se guardan en este dispositivo y se envían cuando vuelva la señal.

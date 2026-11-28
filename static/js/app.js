@@ -13,7 +13,25 @@
     urlLogin: cuerpo.dataset.urlLogin,
     esTecnico: cuerpo.dataset.esTecnico === '1',
     usuarioId: cuerpo.dataset.usuarioId ? Number(cuerpo.dataset.usuarioId) : null,
+    modoPruebas: cuerpo.dataset.modoPruebas === '1',
   };
+
+  // ---------------------------------------------------------------- conexión
+  // Todo el código pregunta por la conexión con COVEPA.enLinea(), nunca con navigator.onLine directamente.
+  // En un servidor de pruebas (MODO_PRUEBAS) un interruptor permite simular que no hay señal desde un computador.
+  // En producción (la página declara data-modo-pruebas="0") no existe el interruptor y se borra cualquier ajuste que haya quedado.
+  // Una página que no declara nada simplemente no simula y deja el ajuste como está.
+  const CLAVE_SIMULACION = 'covepa_sin_conexion_simulado';
+  const guardado = () => { try { return localStorage.getItem(CLAVE_SIMULACION) === '1'; } catch (e) { return false; } };
+  let simulado = COVEPA.cfg.modoPruebas && guardado();
+  if (cuerpo.dataset.modoPruebas === '0') { try { localStorage.removeItem(CLAVE_SIMULACION); } catch (e) { /* sin almacenamiento */ } }
+  COVEPA.enLinea = () => navigator.onLine && !simulado;
+  COVEPA.simulandoSinConexion = () => simulado;
+  if (COVEPA.cfg.modoPruebas && window.fetch) {
+    // Con la simulación activa, cualquier petición de la página falla igual que sin red (incluidas las de Cloudinary)
+    const fetchReal = window.fetch.bind(window);
+    window.fetch = (...args) => (simulado ? Promise.reject(new TypeError('Failed to fetch')) : fetchReal(...args));
+  }
 
   /** Crea elementos sin usar innerHTML: los datos siempre entran como texto (evita XSS). */
   COVEPA.el = function (etiqueta, atributos, ...hijos) {
@@ -92,13 +110,62 @@
   // ---------------------------------------------------------------- aviso de conexión
   const aviso = document.getElementById('estado-conexion');
   function actualizarConexion() {
-    if (aviso) aviso.classList.toggle('visible', !navigator.onLine);
-    document.dispatchEvent(new CustomEvent('covepa:conexion', { detail: { enLinea: navigator.onLine } }));
+    if (aviso) aviso.classList.toggle('visible', !COVEPA.enLinea());
+    document.dispatchEvent(new CustomEvent('covepa:conexion', { detail: { enLinea: COVEPA.enLinea() } }));
   }
   window.addEventListener('online', actualizarConexion);
   window.addEventListener('offline', () => { actualizarConexion(); leerPaginasGuardadas(); });
   actualizarConexion();
-  if (!navigator.onLine) leerPaginasGuardadas(); // la app se abrió sin señal
+  if (!COVEPA.enLinea()) leerPaginasGuardadas(); // la app se abrió sin señal
+
+  // ---------------------------------------------------------------- interruptor «Simular sin conexión» (solo servidores de prueba)
+  const interruptor = COVEPA.cfg.modoPruebas ? document.querySelector('[data-simular-sin-conexion]') : null;
+
+  function pintarInterruptor() {
+    if (!interruptor) return;
+    interruptor.setAttribute('aria-checked', simulado ? 'true' : 'false');
+    const texto = interruptor.querySelector('[data-interruptor-texto]');
+    if (texto) texto.textContent = simulado ? 'Simulando sin conexión' : 'Simular sin conexión';
+  }
+
+  /** Le pide al service worker que simule (o deje de simular) la falta de red y espera su confirmación. */
+  function simularEnServiceWorker(activo) {
+    return new Promise((resolver) => {
+      const sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+      if (!sw) { resolver(false); return; }
+      const canal = new MessageChannel();
+      const limite = setTimeout(() => resolver(false), 2000);
+      canal.port1.onmessage = () => { clearTimeout(limite); resolver(true); };
+      sw.postMessage({ tipo: 'simular', activo }, [canal.port2]);
+    });
+  }
+
+  /** Aplica el estado en la página y avisa a la app, igual que cuando el navegador pierde o recupera la señal. */
+  function aplicarSimulacion(activo) {
+    simulado = activo;
+    pintarInterruptor();
+    actualizarConexion();
+    if (activo) window.dispatchEvent(new Event('offline'));
+    else if (navigator.onLine) window.dispatchEvent(new Event('online')); // dispara el envío automático de lo pendiente
+  }
+
+  async function alternarSimulacion() {
+    const activo = !simulado;
+    interruptor.disabled = true;
+    // Primero el service worker: así, cuando la app se entera, las peticiones ya responden como corresponde
+    await simularEnServiceWorker(activo);
+    try { if (activo) localStorage.setItem(CLAVE_SIMULACION, '1'); else localStorage.removeItem(CLAVE_SIMULACION); } catch (e) { /* sin almacenamiento */ }
+    aplicarSimulacion(activo);
+    interruptor.disabled = false;
+  }
+
+  if (interruptor) {
+    pintarInterruptor();
+    interruptor.addEventListener('click', alternarSimulacion);
+    // Otra pestaña cambió el interruptor: esta pestaña lo sigue
+    window.addEventListener('storage', (ev) => { if (ev.key === CLAVE_SIMULACION) aplicarSimulacion(ev.newValue === '1'); });
+    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', () => simularEnServiceWorker(simulado));
+  }
 
   // ---------------------------------------------------------------- sin conexión: avisar en vez de abrir una pantalla de error
   let avisoFlotante = null;
@@ -137,7 +204,7 @@
     || paginasGuardadas.has(ruta) || (ruta === '/' && paginasGuardadas.has('/mantenciones/inicio/'));
 
   document.addEventListener('click', (ev) => {
-    if (navigator.onLine || !listaLeida || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    if (COVEPA.enLinea() || !listaLeida || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
     const enlace = ev.target.closest ? ev.target.closest('a[href]') : null;
     if (!enlace || enlace.target === '_blank' || enlace.hasAttribute('download')) return;
     const destino = new URL(enlace.href, location.href);
@@ -165,7 +232,7 @@
   const PANTALLAS_DE_TERRENO = ['/mantenciones/inicio/', '/mantenciones/registrar/'];
   function guardarPantallasDeTerreno() {
     const sw = navigator.serviceWorker && navigator.serviceWorker.controller;
-    if (!sw || !navigator.onLine || document.body.dataset.esTecnico !== '1') return;
+    if (!sw || !COVEPA.enLinea() || document.body.dataset.esTecnico !== '1') return;
     if (location.pathname === '/mantenciones/inicio/') sw.postMessage({ tipo: 'paginas', urls: PANTALLAS_DE_TERRENO });
   }
 
@@ -179,6 +246,7 @@
         const recursos = performance.getEntriesByType('resource').map((r) => new URL(r.name).pathname).filter((p) => p.startsWith('/static/'));
         const mensaje = { tipo: 'cachear', urls: [...new Set(recursos)] };
         (registro.active || navigator.serviceWorker.controller).postMessage(mensaje);
+        if (interruptor) await simularEnServiceWorker(simulado); // el service worker adopta el estado que tiene la página
         guardarPantallasDeTerreno();
         setTimeout(leerPaginasGuardadas, 1500); // tras guardar las pantallas de terreno
       } catch (e) {
@@ -191,7 +259,7 @@
   // Los formularios que la app maneja por su cuenta (p. ej. registrar una mantención) ya llamaron a preventDefault.
   document.addEventListener('submit', (ev) => {
     const form = ev.target;
-    if (!form || ev.defaultPrevented || navigator.onLine || form.hasAttribute('data-sin-conexion')) return;
+    if (!form || ev.defaultPrevented || COVEPA.enLinea() || form.hasAttribute('data-sin-conexion')) return;
     if ((form.method || 'get').toLowerCase() === 'get') {
       if (!listaLeida || disponibleSinConexion(new URL(form.action || location.href, location.href).pathname)) return;
       ev.preventDefault();

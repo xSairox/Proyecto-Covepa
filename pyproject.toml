@@ -42,3 +42,11 @@ ignore = ["S101", "S311"]
 pythonpath = ["."]
 # Pruebas puras (sin Django): pytest core/tests. Las pruebas con base de datos se corren con: python manage.py test
 python_files = ["test_*.py"]
+
+[tool.coverage.run]
+# Cobertura de la aplicación: sin migraciones, pruebas ni archivos de despliegue
+source = ["."]
+omit = ["*/migrations/*", "*/tests/*", "pruebas/*", "tests/*", "docs/*", "manage.py", ".venv/*", "venv/*", "config/asgi.py", "config/wsgi.py"]
+
+[tool.coverage.report]
+skip_empty = true

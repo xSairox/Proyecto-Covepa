@@ -44,7 +44,7 @@
       archivo.addEventListener('change', async () => {
         const f = archivo.files[0];
         if (!f) return;
-        if (!navigator.onLine) { estado.textContent = 'Necesitas conexión para subir la foto.'; archivo.value = ''; return; }
+        if (!COVEPA.enLinea()) { estado.textContent = 'Necesitas conexión para subir la foto.'; archivo.value = ''; return; }
         estado.textContent = 'Subiendo…';
         subidasEnCurso += 1;
         boton.disabled = true;

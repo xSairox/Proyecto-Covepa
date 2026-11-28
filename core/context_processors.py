@@ -10,6 +10,7 @@ from core.permisos import (
     TECNICO_INTERNO,
     TRABAJADOR,
     codigo_perfil,
+    modo_pruebas,
 )
 
 # (texto, nombre de la ruta, ícono)
@@ -58,6 +59,11 @@ SUBSECCIONES = {
     ),
     "/mantenciones/inicio/": ("/mantenciones/registrar/", "/mantenciones/registro/"),
 }
+
+
+def pruebas(request):
+    """Indica si el servidor es de pruebas (MODO_PRUEBAS). Habilita el interruptor «Simular sin conexión»."""
+    return {"modo_pruebas": modo_pruebas()}
 
 
 def navegacion(request):

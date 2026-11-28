@@ -11,6 +11,8 @@ Cada caso parte de datos de demostración (`python manage.py seed_demo`) y se re
 
 Para recorrer todos los paneles con una sola cuenta existe un **superusuario de pruebas** (`python manage.py crear_superusuario`). Solo funciona mientras `MODO_PRUEBAS=True` y no reemplaza a los cinco perfiles: las pruebas de permisos (CP02, CP06 y CP07) se ejecutan siempre con los perfiles reales. Al terminar, se apaga la variable y se desactiva la cuenta (`--desactivar`).
 
+Con `MODO_PRUEBAS=True` también aparece el interruptor **«Simular sin conexión»**, que permite ejecutar CP04 y CP05 desde un computador. Esas ejecuciones se registran como **simuladas** (columna «Modo») y no sustituyen la repetición en un celular real, que sigue siendo la evidencia del caso: la simulación no cubre la instalación de la PWA, el modo avión, la cámara ni la señal móvil de la zona.
+
 ## 9.2 Casos de prueba
 
 | ID | Tipo | Descripción | Herramienta | Modo | Resultado esperado | Estado |

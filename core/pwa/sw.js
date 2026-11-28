@@ -4,13 +4,21 @@
      (mensaje "paginas") para que abrir la app sin señal no dependa de haberlas visitado antes.
    - /static/: se sirve desde el caché y se actualiza en segundo plano.
    - Nunca guarda /api/, el login, la administración ni respuestas con redirección.
-   __VERSION__ se reemplaza en cada despliegue y renueva el caché. */
+   - Solo en servidores de prueba (MODO_PRUEBAS): puede simular la falta de señal, para probar el modo sin conexión
+     desde un computador. En producción ese código no se ejecuta nunca.
+   __VERSION__ y __MODO_PRUEBAS__ se reemplazan al servir este archivo (core/views.py). */
 'use strict';
 
 const VERSION = '__VERSION__';
 const CACHE_PAGINAS = `covepa-paginas-${VERSION}`;
 const CACHE_ESTATICOS = `covepa-estaticos-${VERSION}`;
 const ESPERA_RED_MS = 4000;
+
+// Solo true en un servidor con MODO_PRUEBAS=True. Si el marcador no se reemplazó, queda apagado.
+const MODO_PRUEBAS = '__MODO_PRUEBAS__' === 'true';
+const CACHE_AJUSTES = `covepa-ajustes-${VERSION}`; // cada despliegue nuevo parte con la simulación apagada
+const CLAVE_SIMULACION = '/__simular_sin_conexion__';
+let simulado = MODO_PRUEBAS ? null : false; // null: aún no se lee el ajuste guardado
 
 // Solo se guardan estas pantallas: lo que el técnico necesita en terreno
 const PAGINAS_GUARDABLES = [
@@ -80,7 +88,7 @@ self.addEventListener('install', (evento) => {
 
 self.addEventListener('activate', (evento) => {
   evento.waitUntil((async () => {
-    const vigentes = new Set([CACHE_PAGINAS, CACHE_ESTATICOS]);
+    const vigentes = new Set([CACHE_PAGINAS, CACHE_ESTATICOS, CACHE_AJUSTES]);
     const nombres = await caches.keys();
     await Promise.all(nombres.filter((n) => n.startsWith('covepa-') && !vigentes.has(n)).map((n) => caches.delete(n)));
     await self.clients.claim();
@@ -94,10 +102,11 @@ function conTiempoLimite(promesa, ms) {
   });
 }
 
-async function navegacion(peticion) {
+async function navegacion(peticion, sinRed = false) {
   const url = new URL(peticion.url);
   const cache = await caches.open(CACHE_PAGINAS);
   try {
+    if (sinRed) throw new Error('sin conexión simulada');
     const r = await conTiempoLimite(fetch(peticion), ESPERA_RED_MS);
     if (esGuardable(url.pathname) && (await respuestaCacheable(r))) await cache.put(url.pathname, r.clone());
     return r;
@@ -112,43 +121,90 @@ async function navegacion(peticion) {
   }
 }
 
-async function estatico(peticion) {
+async function estatico(peticion, sinRed = false) {
   const cache = await caches.open(CACHE_ESTATICOS);
   const guardado = await cache.match(peticion);
-  const red = fetch(peticion).then(async (r) => {
+  const red = sinRed ? Promise.resolve(null) : fetch(peticion).then(async (r) => {
     if (await respuestaCacheable(r)) await cache.put(peticion, r.clone());
     return r;
   }).catch(() => null);
   return guardado || (await red) || new Response('', { status: 504 });
 }
 
-self.addEventListener('fetch', (evento) => {
-  const peticion = evento.request;
-  if (peticion.method !== 'GET') return;
+// Cómo responde el service worker. Devuelve una promesa con la respuesta, o null si la petición sigue su camino normal a la red.
+function resolver(peticion) {
+  if (peticion.method !== 'GET') return null;
   const url = new URL(peticion.url);
-  if (url.origin !== self.location.origin) return; // Cloudinary y otros: directo a la red
-  if (NUNCA.some((r) => r.test(url.pathname)) && !url.pathname.startsWith('/cuentas/')) return;
-  if (url.pathname === '/sw.js') return;
+  if (url.origin !== self.location.origin) return null; // Cloudinary y otros: directo a la red
+  if (NUNCA.some((r) => r.test(url.pathname)) && !url.pathname.startsWith('/cuentas/')) return null;
+  if (url.pathname === '/sw.js') return null;
 
   if (peticion.mode === 'navigate') {
-    if (url.pathname.startsWith('/cuentas/') || NUNCA.some((r) => r.test(url.pathname))) return; // el login siempre va a la red
-    evento.respondWith(navegacion(peticion));
+    if (url.pathname.startsWith('/cuentas/') || NUNCA.some((r) => r.test(url.pathname))) return null; // el login siempre va a la red
+    return navegacion(peticion);
+  }
+  if (url.pathname.startsWith('/static/') || url.pathname === '/manifest.webmanifest') return estatico(peticion);
+  return null;
+}
+
+// Solo servidores de prueba. Con la simulación activa, toda petición falla como si no hubiera red, salvo lo que ya está
+// guardado: las pantallas (o la página de aviso) y los archivos estáticos, igual que haría el service worker sin señal.
+function resolverSinRed(peticion) {
+  const url = new URL(peticion.url);
+  if (url.origin === self.location.origin) {
+    if (url.pathname === '/sw.js') return null;
+    if (peticion.method === 'GET' && peticion.mode === 'navigate') return navegacion(peticion, true);
+    if (peticion.method === 'GET' && (url.pathname.startsWith('/static/') || url.pathname === '/manifest.webmanifest')) {
+      return estatico(peticion, true);
+    }
+  }
+  return Promise.resolve(Response.error()); // la página lo ve como un fallo de red (fetch rechaza)
+}
+
+async function estaSimulado() {
+  if (simulado === null) {
+    try { simulado = !!(await (await caches.open(CACHE_AJUSTES)).match(CLAVE_SIMULACION)); } catch (e) { simulado = false; }
+  }
+  return simulado;
+}
+
+// Con la simulación activa el service worker tampoco usa la red por su cuenta (p. ej. para guardar pantallas por adelantado)
+async function sinRedSimulada() {
+  return MODO_PRUEBAS && (await estaSimulado());
+}
+
+async function fijarSimulado(activo) {
+  const cache = await caches.open(CACHE_AJUSTES);
+  if (activo) await cache.put(CLAVE_SIMULACION, new Response('1'));
+  else await cache.delete(CLAVE_SIMULACION);
+  simulado = activo;
+}
+
+self.addEventListener('fetch', (evento) => {
+  const peticion = evento.request;
+  if (MODO_PRUEBAS && simulado !== false) {
+    // Servidor de pruebas con la simulación activa (o todavía sin leer el ajuste)
+    evento.respondWith(estaSimulado().then((sinRed) => (sinRed ? resolverSinRed(peticion) : resolver(peticion)) || fetch(peticion)));
     return;
   }
-  if (url.pathname.startsWith('/static/') || url.pathname === '/manifest.webmanifest') {
-    evento.respondWith(estatico(peticion));
-  }
+  const respuesta = resolver(peticion);
+  if (respuesta) evento.respondWith(respuesta);
 });
 
 self.addEventListener('message', (evento) => {
   const datos = evento.data || {};
   if (datos.tipo === 'cachear' && Array.isArray(datos.urls)) {
     const rutas = datos.urls.filter((u) => typeof u === 'string' && u.startsWith('/static/'));
-    evento.waitUntil(guardarRecursos(rutas));
+    evento.waitUntil(sinRedSimulada().then((sinRed) => sinRed || guardarRecursos(rutas)));
   } else if (datos.tipo === 'paginas' && Array.isArray(datos.urls)) {
-    evento.waitUntil(guardarPaginas(datos.urls.filter((u) => typeof u === 'string' && esGuardable(u))));
+    const rutas = datos.urls.filter((u) => typeof u === 'string' && esGuardable(u));
+    evento.waitUntil(sinRedSimulada().then((sinRed) => sinRed || guardarPaginas(rutas)));
   } else if (datos.tipo === 'limpiar') {
     // Cierre de sesión: se borran las pantallas guardadas (equipos compartidos). Los estáticos no tienen datos.
     evento.waitUntil(caches.delete(CACHE_PAGINAS));
+  } else if (datos.tipo === 'simular' && MODO_PRUEBAS) {
+    // La página espera la confirmación para cambiar su propio estado recién cuando el service worker ya respondería igual
+    const puerto = evento.ports && evento.ports[0];
+    evento.waitUntil(fijarSimulado(!!datos.activo).then(() => { if (puerto) puerto.postMessage({ activo: !!datos.activo }); }));
   }
 });

@@ -16,7 +16,7 @@
   <script src="{% static 'js/tema.js' %}"></script>
   <link rel="stylesheet" href="{% static 'css/covepa.css' %}">
 </head>
-<body style="padding-bottom:0">
+<body style="padding-bottom:0" data-modo-pruebas="{% if modo_pruebas %}1{% else %}0{% endif %}">
 {% include "partials/iconos.html" %}
 <main class="ingreso" id="contenido">
   <button class="cabecera__boton tema-flotante" type="button" data-alternar-tema hidden aria-label="Cambiar tema"><svg class="tema-luna" aria-hidden="true"><use href="#i-luna"/></svg><svg class="tema-sol" aria-hidden="true"><use href="#i-sol"/></svg></button>

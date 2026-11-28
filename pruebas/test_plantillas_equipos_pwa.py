@@ -2,7 +2,7 @@
 
 import json
 
-from django.test import Client
+from django.test import Client, override_settings
 from django.urls import reverse
 
 from mantenciones.models import RegistroMantencion
@@ -145,3 +145,37 @@ class PWA(BaseTest):
     def test_errores_personalizados(self):
         self.entrar(self.tecnico)
         self.assertEqual(self.client.get("/no-existe/").status_code, 404)
+
+
+class InterruptorSinConexion(BaseTest):
+    """«Simular sin conexión»: solo existe en un servidor de pruebas (MODO_PRUEBAS) y nunca en producción."""
+
+    INTERRUPTOR = "data-simular-sin-conexion"
+
+    @override_settings(MODO_PRUEBAS=False)
+    def test_en_produccion_no_hay_interruptor_ni_el_service_worker_lo_activa(self):
+        self.entrar(self.tecnico)
+        r = self.client.get(reverse("mantenciones:inicio"))
+        self.assertNotContains(r, self.INTERRUPTOR)
+        self.assertContains(r, 'data-modo-pruebas="0"')
+        cuerpo = self.client.get("/sw.js").content.decode()
+        self.assertNotIn("__MODO_PRUEBAS__", cuerpo)
+        self.assertIn("'false' === 'true'", cuerpo)
+
+    @override_settings(MODO_PRUEBAS=True)
+    def test_en_un_servidor_de_pruebas_el_tecnico_ve_el_interruptor(self):
+        self.entrar(self.tecnico)
+        r = self.client.get(reverse("mantenciones:inicio"))
+        self.assertContains(r, self.INTERRUPTOR)
+        self.assertContains(r, 'data-modo-pruebas="1"')
+        self.assertContains(r, "Servidor de pruebas")
+        self.assertNotContains(r, "Modo de pruebas")  # ese aviso es solo de la cuenta de pruebas
+        self.assertIn("'true' === 'true'", self.client.get("/sw.js").content.decode())
+
+    @override_settings(MODO_PRUEBAS=True)
+    def test_la_pantalla_de_ingreso_y_la_de_sin_conexion_declaran_el_modo(self):
+        for ruta in (reverse("cuentas:login"), reverse("offline")):
+            with self.subTest(ruta=ruta):
+                r = self.client.get(ruta)
+                self.assertContains(r, 'data-modo-pruebas="1"')
+                self.assertNotContains(r, self.INTERRUPTOR)  # ahí no se necesita: sin conexión no se inicia sesión

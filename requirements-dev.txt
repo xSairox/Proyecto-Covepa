@@ -2,3 +2,4 @@
 locust>=2.29
 ruff>=0.6
 coverage>=7.6
+pytest>=8.0

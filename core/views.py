@@ -23,6 +23,7 @@ from core.permisos import (
     TECNICO_INTERNO,
     TRABAJADOR,
     codigo_perfil,
+    modo_pruebas,
     perfil_requerido,
 )
 
@@ -91,7 +92,8 @@ def offline(request):
 @require_GET
 def service_worker(request):
     """Se sirve desde la raíz para que controle todo el sitio. La versión invalida cachés en cada despliegue."""
-    codigo = (Path(__file__).parent / "pwa" / "sw.js").read_text(encoding="utf-8").replace("__VERSION__", VERSION_APP)
+    codigo = (Path(__file__).parent / "pwa" / "sw.js").read_text(encoding="utf-8")
+    codigo = codigo.replace("__VERSION__", VERSION_APP).replace("__MODO_PRUEBAS__", "true" if modo_pruebas() else "false")
     respuesta = HttpResponse(codigo, content_type="application/javascript; charset=utf-8")
     respuesta["Service-Worker-Allowed"] = "/"
     return respuesta

@@ -131,8 +131,17 @@ code, .codigo { font-family: var(--fuente-codigo); font-size: .92em; }
   linear-gradient(var(--amarillo-medio), var(--amarillo-medio)) 0 0 / 100% 3px no-repeat,
   linear-gradient(var(--rojo-suave), var(--rojo-suave)) 0 4px / 100% 1px no-repeat; }
 
-.aviso-pruebas { display: flex; align-items: flex-start; gap: 10px; padding: 8px 16px; background: var(--alerta-fondo); color: var(--alerta); border-bottom: 1px solid var(--alerta-marca); font-size: .88rem; }
-.aviso-pruebas svg { flex: none; width: 20px; height: 20px; margin-top: 1px; }
+.aviso-pruebas { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 8px 16px; background: var(--alerta-fondo); color: var(--alerta); border-bottom: 1px solid var(--alerta-marca); font-size: .88rem; }
+.aviso-pruebas svg { flex: none; width: 20px; height: 20px; }
+.aviso-pruebas__texto { flex: 1 1 240px; }
+/* Interruptor «Simular sin conexión» (solo servidores de prueba) */
+.interruptor { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
+.interruptor__pista { position: relative; flex: none; width: 42px; height: 24px; border-radius: 12px; background: var(--neutro-fondo); border: 1px solid var(--borde-fuerte); }
+.interruptor__bola { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--neutro); transition: transform .15s ease; }
+.interruptor[aria-checked="true"] .interruptor__pista { background: var(--alerta-marca); border-color: var(--alerta); }
+.interruptor[aria-checked="true"] .interruptor__bola { transform: translateX(18px); background: var(--superficie); }
+.interruptor:disabled { opacity: .6; cursor: progress; }
+@media (prefers-reduced-motion: reduce) { .interruptor__bola { transition: none; } }
 .estado-conexion {
   display: none; background: var(--alerta-fondo); color: var(--alerta); font-weight: 500; font-size: .92rem;
   padding: 8px 16px; text-align: center; border-bottom: 1px solid var(--alerta-marca);

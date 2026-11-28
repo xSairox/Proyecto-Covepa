@@ -165,7 +165,7 @@
       inicio: inicio.toISOString(),
       termino: new Date().toISOString(),
       respuestas: valores,
-      origen: navigator.onLine ? 'app_movil' : 'app_movil_sin_conexion',
+      origen: COVEPA.enLinea() ? 'app_movil' : 'app_movil_sin_conexion',
     };
     // El plan solo se envía si corresponde al equipo elegido: si la persona cambió de equipo,
     // el servidor rechazaría el formulario por "plan de otro equipo".
@@ -180,7 +180,7 @@
     }
 
     let mensaje = 'Mantención guardada en este dispositivo. Se enviará cuando vuelva la señal.';
-    if (navigator.onLine) {
+    if (COVEPA.enLinea()) {
       boton.textContent = 'Enviando…';
       const r = await COVEPA.sync.sincronizarTodo();
       if (r.enviados) mensaje = 'Mantención enviada.';
@@ -219,10 +219,10 @@
 
   async function iniciar() {
     // Con señal se descargan los datos al día (equipos o plantillas nuevas); sin señal, los guardados.
-    paquete = (navigator.onLine && (await COVEPA.sync.refrescarPaquete())) || (await COVEPA.sync.paqueteLocal());
+    paquete = (COVEPA.enLinea() && (await COVEPA.sync.refrescarPaquete())) || (await COVEPA.sync.paqueteLocal());
     if (!paquete) {
       $('sin-datos').hidden = false;
-      if (navigator.onLine) {
+      if (COVEPA.enLinea()) {
         // Con señal pero sin datos: el servidor no respondió bien (no es falta de conexión)
         $('sin-datos-titulo').textContent = 'No pudimos descargar tus datos';
         $('sin-datos-texto').textContent = 'El servidor no respondió. Inténtalo de nuevo; si sigue igual, avisa a la jefatura.';

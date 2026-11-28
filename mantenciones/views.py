@@ -51,7 +51,7 @@ class HistorialLista(PerfilRequeridoMixin, ListView):
     perfiles = (JEFATURA, TECNICO_INTERNO, AUDITOR)
     template_name = "mantenciones/historial.html"
     context_object_name = "registros"
-    paginate_by = 30
+    paginate_by = 25
 
     def get_queryset(self):
         qs = registros_visibles(self.request.user)

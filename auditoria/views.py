@@ -13,7 +13,7 @@ class AuditoriaLista(PerfilRequeridoMixin, ListView):
     perfiles = (AUDITOR, JEFATURA)
     model = Auditoria
     template_name = "auditoria/lista.html"
-    paginate_by = 40
+    paginate_by = 25
     context_object_name = "eventos"
 
     def get_queryset(self):

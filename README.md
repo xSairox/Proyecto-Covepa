@@ -76,6 +76,15 @@ python manage.py crear_superusuario                   # cuenta de pruebas con ac
 python manage.py diagnostico_registro tecnico@covepa.test   # explica por qué a un técnico le sale vacío «Registrar mantención»
 ```
 
+Cobertura de código (la cifra del informe, sección 9.3):
+
+```bash
+coverage run manage.py test pruebas
+coverage run -a -m pytest core/tests
+coverage report                    # resumen en la terminal
+coverage html                      # reporte en htmlcov/index.html
+```
+
 El detalle de cada caso, la prueba de carga (Locust) y la colección de Postman están en `docs/PROTOCOLO_DE_PRUEBAS.md` y `tests/`.
 
 ## 4. Estructura
@@ -120,6 +129,14 @@ python manage.py crear_superusuario --desactivar       # al terminar las pruebas
 4. **Antes de la entrega o del uso real:** quita `MODO_PRUEBAS` (o ponla en `False`) y ejecuta `--desactivar`. Los dos pasos de jefatura y auditor siguen siendo obligatorios como indica el informe (8.2).
 
 El repositorio es público: no escribas la contraseña de esta cuenta en archivos del proyecto.
+
+### Simular que no hay señal (interruptor de pruebas)
+
+Con `MODO_PRUEBAS=True`, todos los perfiles ven bajo la cabecera una franja amarilla con el interruptor **«Simular sin conexión»**. Al encenderlo, la página y el service worker se comportan como si no hubiera red: las peticiones fallan, las pantallas guardadas se abren desde el dispositivo, las demás avisan «Esta función no está disponible sin conexión», lo que se registra queda como «Pendiente de envío» y, al apagarlo, se envía solo. Así se puede probar CP04 y CP05 desde un computador, sin apagar el Wi‑Fi (que cortaría también la conexión de quien prueba).
+
+- Queda encendido al recargar y entre pestañas, y se apaga solo con cada despliegue nuevo.
+- Solo existe con `MODO_PRUEBAS=True`: en producción el interruptor no se dibuja y el service worker ignora la orden.
+- **Es una simulación.** En el informe esos resultados se anotan como «simulado» y no reemplazan la prueba en un celular real (instalación de la PWA, modo avión, cámara y señal móvil): CP04 y CP05 se repiten allí.
 
 ## 7. Seguridad (resumen)
 

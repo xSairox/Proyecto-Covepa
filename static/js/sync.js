@@ -64,7 +64,7 @@
   /** Envía todo lo pendiente. Devuelve {enviados, rechazados, pendientes, sesion}. */
   async function sincronizarTodo() {
     const resumen = { enviados: 0, rechazados: 0, pendientes: 0, sesion: false };
-    if (enCurso || !navigator.onLine) return resumen;
+    if (enCurso || !COVEPA.enLinea()) return resumen;
     enCurso = true;
     try {
       const pendientes = (await misRegistros()).filter((r) => r.estado === 'pendiente');
@@ -96,7 +96,7 @@
 
   /** Descarga equipos, plantillas y pendientes para usarlos sin conexión. */
   async function refrescarPaquete() {
-    if (!navigator.onLine) return null;
+    if (!COVEPA.enLinea()) return null;
     try {
       const r = await fetch(COVEPA.cfg.urlPaquete, { credentials: 'same-origin', cache: 'no-store' });
       if (!r.ok) return null;
