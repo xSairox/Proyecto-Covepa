@@ -70,3 +70,14 @@ class LaAppPreguntaPorLaConexionEnUnSoloLugar(unittest.TestCase):
     def test_los_scripts_usan_la_funcion_comun(self):
         for nombre in ("sync.js", "registrar.js", "ticket_realizar.js"):
             self.assertIn("COVEPA.enLinea()", _leer(f"static/js/{nombre}"), nombre)
+
+
+class PantallasGuardadasConSusArchivos(unittest.TestCase):
+    def test_al_precargar_una_pantalla_tambien_se_guardan_sus_archivos_estaticos(self):
+        # Hallazgo de la prueba en la vista previa: una pantalla precargada pero nunca abierta con señal
+        # (p. ej. «Registrar mantención») se guardaba sin su JavaScript y, sin conexión, se abría vacía.
+        sw = _leer("core/pwa/sw.js")
+        cuerpo = sw.split("async function guardarPaginas(rutas)")[1].split("self.addEventListener('install'")[0]
+        self.assertIn("cache.put(ruta, r)", cuerpo)
+        self.assertIn("guardarRecursos(", cuerpo)
+        self.assertIn(r"\/static\/", cuerpo)  # la expresión regular que extrae los archivos del HTML
