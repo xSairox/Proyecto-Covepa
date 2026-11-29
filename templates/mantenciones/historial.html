@@ -9,6 +9,14 @@
     <select class="campo" id="tecnico" name="tecnico"><option value="">Todos</option>
       {% for t in tecnicos %}<option value="{{ t.pk }}"{% if filtros.tecnico == t.pk|stringformat:"s" %} selected{% endif %}>{{ t.get_full_name }}</option>{% endfor %}
     </select></div>
+  {% if sucursales %}<div><label for="sucursal">Sucursal</label>
+    <select class="campo" id="sucursal" name="sucursal"><option value="">Todas</option>
+      {% for su in sucursales %}<option value="{{ su.pk }}"{% if filtros.sucursal == su.pk|stringformat:"s" %} selected{% endif %}>{{ su.nombre }}</option>{% endfor %}
+    </select></div>{% endif %}
+  <div><label for="estado">Estado</label>
+    <select class="campo" id="estado" name="estado"><option value="">Todos</option>
+      {% for valor, nombre in estados %}<option value="{{ valor }}"{% if filtros.estado == valor %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+    </select></div>
   <div><label for="desde">Desde</label><input class="campo" type="date" id="desde" name="desde" value="{{ filtros.desde }}"></div>
   <div><label for="hasta">Hasta</label><input class="campo" type="date" id="hasta" name="hasta" value="{{ filtros.hasta }}"></div>
   <button class="boton boton--secundario" type="submit">Filtrar</button>

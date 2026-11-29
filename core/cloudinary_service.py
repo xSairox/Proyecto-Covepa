@@ -98,7 +98,14 @@ class CloudinaryReal:
         if not public_id.startswith(self.carpeta + "/"):
             raise ActivoInvalido("El archivo no está en la carpeta autorizada.")
         try:
-            datos = cloudinary.api.resource(public_id, resource_type=TIPOS_RESOURCE[tipo])
+            if tipo == "video":
+                # Sin media_metadata la API de administración no informa la duración de un video (solo la
+                # respuesta de la subida la trae), y todo video quedaría rechazado como "sin duración".
+                datos = cloudinary.api.call_api(
+                    "get", ["resources", TIPOS_RESOURCE[tipo], "upload", public_id], {"media_metadata": "true"}
+                )
+            else:
+                datos = cloudinary.api.resource(public_id, resource_type=TIPOS_RESOURCE[tipo])
         except ErrorCloudinary as exc:
             raise ActivoInvalido("El archivo no existe en Cloudinary.") from exc
         peso = int(datos.get("bytes", 0))
