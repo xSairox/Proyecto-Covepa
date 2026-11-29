@@ -87,7 +87,8 @@
       el('span', { class: 'item__titulo' }, el('span', { class: 'codigo', texto: r.equipo })),
       el('span', { class: 'item__meta', texto: fechaLegible(r.inicio) })))));
 
-    $('nota-datos').textContent = `Datos descargados el ${fechaLegible(paquete.generado_en)}. Se actualizan solos cuando hay señal.`;
+    const descargado = fechaLegible(paquete.generado_en); // en es-CL termina en «p. m.», que ya trae su punto
+    $('nota-datos').textContent = `Datos descargados el ${descargado}${descargado.endsWith('.') ? '' : '.'} Se actualizan solos cuando hay señal.`;
   }
 
   function mostrarFlash() {
