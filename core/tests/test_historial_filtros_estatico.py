@@ -23,3 +23,11 @@ class HistorialConTodosLosFiltros(unittest.TestCase):
         plantilla = _leer("templates/mantenciones/historial.html")
         for nombre in ("equipo", "tecnico", "sucursal", "estado", "desde", "hasta"):
             self.assertIn(f'name="{nombre}"', plantilla)
+
+
+class MensajeDelCorreoRepetido(unittest.TestCase):
+    """CP01: en la vista previa el mensaje salía en inglés técnico («Ya existe Usuario con este Correo»)."""
+
+    def test_el_formulario_de_usuarios_tiene_su_propio_mensaje(self):
+        formulario = _leer("cuentas/forms.py")
+        self.assertIn('"Ya existe un usuario con este correo."', formulario)

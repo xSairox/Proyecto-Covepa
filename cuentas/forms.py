@@ -69,6 +69,7 @@ class FormularioUsuario(EstiloFormMixin, forms.ModelForm):
         model = Usuario
         fields = ["nombre", "apellido", "correo", "perfil", "sucursal", "empresa_externa"]
         labels = {"sucursal": "Sucursal", "empresa_externa": "Empresa externa"}
+        error_messages = {"correo": {"unique": "Ya existe un usuario con este correo."}}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
