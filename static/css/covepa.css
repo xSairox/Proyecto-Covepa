@@ -273,7 +273,8 @@ a.item:hover::after { border-color: var(--tinta-suave); transform: translateX(2p
 a.item:active { background: var(--papel); }
 a.item:focus-visible { outline-offset: 3px; border-radius: var(--radio-grande); }
 .item__texto { overflow-wrap: anywhere; }
-.item__titulo .codigo { padding: 1px 8px; border-radius: 6px; background: var(--neutro-fondo); color: var(--neutro); font-size: .8rem; font-weight: 500; }
+/* Etiqueta del código de equipo. Con borde del color del texto (75 %) para que se separe de la tarjeta: el relleno solo no pasa de 1.2:1 */
+.item__titulo .codigo { padding: 2px 9px; border: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 75%, transparent); border-radius: 6px; background: var(--neutro-fondo); color: var(--neutro); font-size: .88rem; font-weight: 600; }
 .item--icono { grid-template-columns: 44px 1fr; column-gap: 14px; align-items: center; padding-left: 16px; }
 .item--icono::before { display: none; }
 .item--icono .item__icono { grid-row: 1 / span 2; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: var(--amarillo-suave); color: var(--tinta); }
@@ -286,10 +287,13 @@ a.item:hover { border-color: var(--borde-fuerte); box-shadow: 0 2px 4px rgba(37,
 .item--curso::before { background: var(--curso); }
 .item__titulo { font-weight: 600; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .item__meta { color: var(--tinta-suave); font-size: .9rem; }
+.item__meta.codigo { color: var(--neutro); font-size: .95rem; font-weight: 500; } /* código de equipo suelto: más oscuro (claro) o más claro (oscuro) que el texto secundario */
 .item__lado { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
 
-/* chips de estado: color + texto */
-.chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; font-size: .78rem; font-weight: 600; background: var(--neutro-fondo); color: var(--neutro); white-space: nowrap; }
+/* chips de estado: color + texto. El texto ya cumplía 4.5:1 contra su relleno, pero el relleno casi no se distinguía de la tarjeta
+   (1.03 a 1.27:1 en oscuro). Por eso llevan borde del color del texto al 75 % (3:1 o más sobre tarjeta y fondo, en claro y oscuro);
+   currentColor es el respaldo de los navegadores que no entienden color-mix. */
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; border: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 75%, transparent); border-radius: 999px; font-size: .86rem; font-weight: 700; background: var(--neutro-fondo); color: var(--neutro); white-space: nowrap; }
 .chip--ok { background: var(--ok-fondo); color: var(--ok); }
 .chip--alerta { background: var(--alerta-fondo); color: var(--alerta); }
 .chip--vencido { background: var(--vencido-fondo); color: var(--vencido); }

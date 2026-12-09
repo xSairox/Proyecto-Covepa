@@ -74,5 +74,58 @@ class ContrasteDelTemaOscuro(unittest.TestCase):
                 self.assertIn(f"--{token}: {valor}", css.split("@media (prefers-color-scheme: dark)")[1], token)
 
 
+def _mezclar(texto: str, fondo: str, opacidad: float) -> str:
+    """Color de un borde del color del texto con la opacidad dada, ya compuesto sobre el fondo."""
+    t = [int(texto.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)]
+    f = [int(fondo.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)]
+    return "#%02X%02X%02X" % tuple(round(opacidad * a + (1 - opacidad) * b) for a, b in zip(t, f))
+
+
+def _tokens_claros() -> dict:
+    css = _leer("static/css/covepa.css")
+    bloque = re.search(r"^:root \{(.*?)\n\}", css, re.S | re.M).group(1)
+    return dict(re.findall(r"--([a-z-]+):\s*(#[0-9A-Fa-f]{6})", bloque))
+
+
+class EtiquetasDeEstado(unittest.TestCase):
+    """Los chips y la etiqueta del código llevan borde (el relleno solo no se distingue de la tarjeta) y son más grandes."""
+
+    TONOS = (("neutro", "neutro-fondo"), ("ok", "ok-fondo"), ("alerta", "alerta-fondo"),
+             ("vencido", "vencido-fondo"), ("curso", "curso-fondo"))
+
+    def _regla(self, selector: str) -> str:
+        css = _leer("static/css/covepa.css")
+        return re.search(re.escape(selector) + r"\s*\{(.*?)\}", css, re.S).group(1)
+
+    def test_el_borde_se_ve_sobre_la_tarjeta_y_el_fondo_en_los_dos_temas(self):
+        css = _leer("static/css/covepa.css")
+        opacidad = int(re.search(r"color-mix\(in srgb, currentColor (\d+)%", self._regla(".chip")).group(1)) / 100
+        for nombre, t in (("claro", _tokens_claros()), ("oscuro", _tokens_oscuros())):
+            for texto, _fondo in self.TONOS:
+                for superficie in ("superficie", "papel"):
+                    borde = _mezclar(t[texto], t[superficie], opacidad)
+                    self.assertGreaterEqual(_contraste(borde, t[superficie]), 3.0, f"{nombre}: borde de {texto} sobre {superficie}")
+        self.assertIn("color-mix(in srgb, currentColor", css)
+
+    def test_el_texto_de_los_chips_se_lee_sobre_su_relleno_en_los_dos_temas(self):
+        for nombre, t in (("claro", _tokens_claros()), ("oscuro", _tokens_oscuros())):
+            for texto, fondo in self.TONOS:
+                self.assertGreaterEqual(_contraste(t[texto], t[fondo]), 4.5, f"{nombre}: {texto} sobre {fondo}")
+
+    def test_los_chips_y_el_codigo_son_mas_grandes_y_tienen_respaldo_de_borde(self):
+        for selector, minimo in ((".chip", 0.85), (".item__titulo .codigo", 0.85)):
+            regla = self._regla(selector)
+            tamano = float(re.search(r"font-size:\s*([\d.]+)rem", regla).group(1))
+            self.assertGreaterEqual(tamano, minimo, selector)
+            self.assertIn("border: 1px solid currentColor;", regla, f"{selector}: falta el borde de respaldo")
+
+    def test_el_codigo_de_equipo_suelto_se_lee_mejor_que_el_texto_secundario(self):
+        self.assertRegex(_leer("static/css/covepa.css"), r"\.item__meta\.codigo\s*\{[^}]*color:\s*var\(--neutro\)")
+        for nombre, t in (("claro", _tokens_claros()), ("oscuro", _tokens_oscuros())):
+            nuevo = _contraste(t["neutro"], t["superficie"])
+            self.assertGreater(nuevo, _contraste(t["tinta-suave"], t["superficie"]), nombre)
+            self.assertGreaterEqual(nuevo, 7.0, nombre)
+
+
 if __name__ == "__main__":
     unittest.main()
