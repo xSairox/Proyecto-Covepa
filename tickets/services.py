@@ -117,6 +117,17 @@ def _exigir_tecnico_asignado(actor, ticket: Ticket):
         )
 
 
+def _bloquear(ticket: Ticket) -> None:
+    """Bloquea la fila del ticket y relee su estado dentro de la transacción de la acción.
+
+    Sin esto, dos envíos simultáneos (por ejemplo, un doble clic en «Marcar como realizado») leen el mismo
+    estado antes de que alguno termine: los dos pasan la validación de la transición y duplican el historial,
+    los materiales y los documentos. Con el bloqueo, el segundo espera al primero, ve el estado nuevo y la
+    máquina de estados lo rechaza. Debe llamarse dentro de `transaction.atomic`."""
+    Ticket.objects.select_for_update().only("id").get(pk=ticket.pk)
+    ticket.refresh_from_db(fields=["estado", "tecnico", "inicio_trabajo", "termino_trabajo", "motivo_rechazo"])
+
+
 def _cambiar_estado(ticket: Ticket, nuevo: str, actor, observacion: str = "", request=None) -> None:
     anterior = ticket.estado
     try:
@@ -164,6 +175,7 @@ def crear_ticket(solicitante, tipo: str, descripcion: str, equipo=None, request=
 @transaction.atomic
 def aprobar(ticket: Ticket, actor, tecnico, request=None) -> None:
     """HU-07: aprueba y asigna a un técnico; la asignación le avisa."""
+    _bloquear(ticket)
     _exigir_permiso(actor, "tickets.aprobar", ticket)
     if not tecnicos_elegibles(ticket).filter(pk=tecnico.pk).exists():
         raise ValidationError("El técnico elegido no corresponde a este equipo o sucursal.")
@@ -177,6 +189,7 @@ def aprobar(ticket: Ticket, actor, tecnico, request=None) -> None:
 @_audita_denegaciones
 @transaction.atomic
 def rechazar(ticket: Ticket, actor, motivo: str, request=None) -> None:
+    _bloquear(ticket)
     _exigir_permiso(actor, "tickets.aprobar", ticket)
     _cambiar_estado(ticket, estados.RECHAZADO, actor, motivo, request)
     ticket.motivo_rechazo = motivo.strip()[:300]
@@ -187,6 +200,7 @@ def rechazar(ticket: Ticket, actor, motivo: str, request=None) -> None:
 @_audita_denegaciones
 @transaction.atomic
 def iniciar(ticket: Ticket, actor, request=None) -> None:
+    _bloquear(ticket)
     _exigir_tecnico_asignado(actor, ticket)
     _cambiar_estado(ticket, estados.EN_EJECUCION, actor, "Trabajo iniciado", request)
     ticket.inicio_trabajo = ticket.inicio_trabajo or timezone.now()
@@ -217,6 +231,7 @@ def realizar(ticket: Ticket, actor, materiales_bruto, documentos_bruto, observac
     if errores:
         raise ValidationError(errores)
 
+    _bloquear(ticket)  # después de Cloudinary, para no retener la fila mientras se verifican las fotos
     _cambiar_estado(ticket, estados.REALIZADO, actor, observacion or "Trabajo realizado", request)
     ticket.termino_trabajo = timezone.now()
     ticket.save(update_fields=["estado", "termino_trabajo"])
@@ -241,6 +256,7 @@ def realizar(ticket: Ticket, actor, materiales_bruto, documentos_bruto, observac
 @_audita_denegaciones
 @transaction.atomic
 def cerrar(ticket: Ticket, actor, request=None) -> None:
+    _bloquear(ticket)
     _exigir_permiso(actor, "tickets.cerrar", ticket)
     _cambiar_estado(ticket, estados.CERRADO, actor, "Revisado y cerrado", request)
     ticket.save(update_fields=["estado"])
@@ -251,6 +267,7 @@ def cerrar(ticket: Ticket, actor, request=None) -> None:
 @transaction.atomic
 def devolver(ticket: Ticket, actor, observacion: str, request=None) -> None:
     """La jefatura devuelve el ticket al técnico con observaciones."""
+    _bloquear(ticket)
     _exigir_permiso(actor, "tickets.cerrar", ticket)
     if not observacion.strip():
         raise ValidationError("Indica qué debe corregir el técnico.")

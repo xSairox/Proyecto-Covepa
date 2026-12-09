@@ -1,4 +1,5 @@
 {% extends "base_ingreso.html" %}
+{% load static %}
 {% block contenido %}
 <h1>Ingresa a tu cuenta</h1>
 <form method="post" class="formulario" novalidate>
@@ -8,4 +9,10 @@
   <button class="boton boton--bloque" type="submit">Ingresar</button>
 </form>
 <p style="margin:16px 0 0"><a href="{% url 'cuentas:recuperar' %}">Olvidé mi contraseña</a></p>
+<section class="ingreso__instalar" id="instalar" data-siempre hidden aria-label="Instalar la app">
+  <button class="boton boton--secundario boton--bloque" type="button" id="instalar-boton" aria-controls="instalar-ios instalar-otro">Instalar la app en el celular</button>
+  <p class="ayuda" id="instalar-ios" hidden>En iPhone o iPad, abre esta página en Safari, toca <strong>Compartir</strong> y luego <strong>Añadir a pantalla de inicio</strong>.</p>
+  <p class="ayuda" id="instalar-otro" hidden>En Android, abre el menú del navegador (los tres puntos) y toca <strong>Instalar app</strong> o <strong>Añadir a pantalla de inicio</strong>. Si no aparece, abre esta página en Chrome.</p>
+</section>
 {% endblock %}
+{% block scripts %}<script src="{% static 'js/instalar.js' %}" defer></script>{% endblock %}

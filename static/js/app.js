@@ -276,4 +276,33 @@
     if (ev.defaultPrevented) return;
     if (form && form.action && form.action.endsWith('/cuentas/logout/')) avisarServiceWorker({ tipo: 'limpiar' });
   });
+
+  // Envío único: un formulario con data-envio-unico no se manda dos veces si la persona toca el botón otra vez mientras carga.
+  // El servidor también lo rechaza (tickets/services.py), pero así se ve al instante que el envío está en curso.
+  // Va al final para correr después de los otros "submit": si otro script frenó el envío (validación, sin conexión), no se bloquea nada.
+  const ESPERA_MAXIMA_MS = 30000; // Vercel corta las funciones a los 30 s (vercel.json); pasado ese tiempo se permite reintentar
+  const botonesDeEnvio = (form) => form.querySelectorAll('button[type="submit"], button:not([type])');
+
+  function liberarEnvio(form) {
+    delete form.dataset.enviando;
+    botonesDeEnvio(form).forEach((b) => {
+      if (b.dataset.textoOriginal !== undefined) { b.textContent = b.dataset.textoOriginal; delete b.dataset.textoOriginal; }
+      b.disabled = false;
+    });
+  }
+
+  document.addEventListener('submit', (ev) => {
+    const form = ev.target;
+    if (!form || !form.hasAttribute || !form.hasAttribute('data-envio-unico')) return;
+    if (form.dataset.enviando) { ev.preventDefault(); return; } // segundo envío mientras el primero está en curso
+    if (ev.defaultPrevented) return;
+    form.dataset.enviando = '1';
+    botonesDeEnvio(form).forEach((b) => { b.dataset.textoOriginal = b.textContent; b.textContent = 'Guardando…'; b.disabled = true; });
+    setTimeout(() => liberarEnvio(form), ESPERA_MAXIMA_MS);
+  });
+
+  // Al volver con «atrás», el navegador puede devolver la página tal como quedó, con el botón bloqueado.
+  window.addEventListener('pageshow', (ev) => {
+    if (ev.persisted) document.querySelectorAll('form[data-envio-unico]').forEach(liberarEnvio);
+  });
 })();
