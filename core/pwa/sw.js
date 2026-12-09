@@ -62,7 +62,12 @@ async function guardarPaginas(rutas) {
   await Promise.all(rutas.map(async (ruta) => {
     try {
       const r = await fetch(ruta, { credentials: 'same-origin' });
-      if (await respuestaCacheable(r)) await cache.put(ruta, r);
+      if (!(await respuestaCacheable(r))) return;
+      const copia = r.clone();
+      await cache.put(ruta, r);
+      // También los archivos de esa pantalla (JS, CSS): sin ellos, una pantalla nunca abierta con señal se vería pero no funcionaría
+      const html = await copia.text();
+      await guardarRecursos([...new Set([...html.matchAll(/(?:href|src)="(\/static\/[^"]+)"/g)].map((m) => m[1]))]);
     } catch (e) { /* sin red: se intentará en la próxima visita */ }
   }));
 }

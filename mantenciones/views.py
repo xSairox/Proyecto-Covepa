@@ -20,6 +20,7 @@ from core.permisos import (
 )
 from core.validators import TIPOS_MEDIA, ErrorValidacion
 from cuentas.models import Usuario
+from inventario.models import Sucursal
 from inventario.selectors import equipos_visibles
 from mantenciones.forms import FormularioPlan, FormularioPlantilla
 from mantenciones.models import PlanMantencion, Plantilla, RegistroMantencion
@@ -60,6 +61,10 @@ class HistorialLista(PerfilRequeridoMixin, ListView):
             qs = qs.filter(equipo__codigo__icontains=g["equipo"].strip())
         if g.get("tecnico", "").isdigit():
             qs = qs.filter(tecnico_id=int(g["tecnico"]))
+        if g.get("sucursal", "").isdigit():
+            qs = qs.filter(equipo__sucursal_id=int(g["sucursal"]))
+        if g.get("estado") in dict(RegistroMantencion.ESTADOS_SYNC):
+            qs = qs.filter(estado_sync=g["estado"])
         zona = timezone.get_current_timezone()
         for clave, operador, hora in (("desde", "gte", time.min), ("hasta", "lte", time.max)):
             try:
@@ -74,6 +79,10 @@ class HistorialLista(PerfilRequeridoMixin, ListView):
         # Solo técnicos con registros que este usuario puede ver (no expone personal de otras sucursales)
         visibles = registros_visibles(self.request.user).values("tecnico_id")
         ctx["tecnicos"] = Usuario.objects.filter(pk__in=visibles).order_by("apellido", "nombre")
+        # El filtro por sucursal solo aparece si el usuario ve más de una (RF-13)
+        sucursales = Sucursal.objects.filter(pk__in=registros_visibles(self.request.user).values("equipo__sucursal_id"))
+        ctx["sucursales"] = sucursales if sucursales.count() > 1 else Sucursal.objects.none()
+        ctx["estados"] = RegistroMantencion.ESTADOS_SYNC
         ctx["filtros"] = self.request.GET
         return ctx
 

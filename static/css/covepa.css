@@ -9,6 +9,10 @@
   --amarillo-suave: #FBF3C8;    /* fondos de énfasis y elemento activo */
   --rojo: #B8352F;              /* acciones: botón principal y enlaces */
   --rojo-hover: #9C2B26;
+  /* Colores para texto y botones; en el tema oscuro cambian porque --rojo no alcanza 4.5:1 como texto sobre fondo oscuro (D-13) */
+  --enlace: var(--rojo);
+  --enlace-hover: var(--rojo-hover);
+  --boton-hover: var(--rojo-hover);
   --rojo-suave: #E9B9B6;
   --tinta: #25241F;
   --tinta-suave: #6B695F;
@@ -40,6 +44,9 @@
     --amarillo-suave: #2E2A12;
     --rojo: #C9444A;
     --rojo-hover: #D9575C;
+    --enlace: #E67C80;        /* 4.9:1 o más sobre todos los fondos del tema */
+    --enlace-hover: #F08E92;  /* 5.8:1 o más */
+    --boton-hover: #B8352F;   /* más oscuro que --rojo: el texto blanco llega a 5.8:1 */
     --rojo-suave: #6B2A2D;
     --tinta: #ECEAE0;
     --tinta-suave: #A8A69A;
@@ -62,6 +69,9 @@
   --amarillo-suave: #2E2A12;
   --rojo: #C9444A;
   --rojo-hover: #D9575C;
+  --enlace: #E67C80;
+  --enlace-hover: #F08E92;
+  --boton-hover: #B8352F;
   --rojo-suave: #6B2A2D;
   --tinta: #ECEAE0;
   --tinta-suave: #A8A69A;
@@ -90,8 +100,8 @@ h1 { font-size: 1.65rem; font-weight: 700; letter-spacing: -.02em; }
 h2 { font-size: 1.15rem; font-weight: 600; margin-top: 1.6em; }
 h3 { font-size: 1.02rem; font-weight: 600; }
 p { margin: 0 0 1em; max-width: 68ch; }
-a { color: var(--rojo); text-underline-offset: 3px; text-decoration-thickness: 1px; }
-a:hover { color: var(--rojo-hover); }
+a { color: var(--enlace); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { color: var(--enlace-hover); }
 code, .codigo { font-family: var(--fuente-codigo); font-size: .92em; }
 .codigo { font-weight: 500; letter-spacing: .02em; }
 .solo-lectores { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -199,7 +209,7 @@ code, .codigo { font-family: var(--fuente-codigo); font-size: .92em; }
   font: 600 1rem var(--fuente); text-decoration: none; cursor: pointer; text-align: center;
   box-shadow: 0 1px 2px rgba(37, 36, 31, .12); transition: background-color .15s, border-color .15s, box-shadow .15s;
 }
-.boton:hover { background: var(--rojo-hover); border-color: var(--rojo-hover); color: #fff; }
+.boton:hover { background: var(--boton-hover); border-color: var(--boton-hover); color: #fff; }
 .boton:active { box-shadow: none; }
 .boton--secundario { background: var(--superficie); color: var(--tinta); border-color: var(--borde-fuerte); box-shadow: none; }
 .boton--secundario:hover { background: var(--neutro-fondo); border-color: var(--tinta-suave); color: var(--tinta); }
@@ -263,7 +273,8 @@ a.item:hover::after { border-color: var(--tinta-suave); transform: translateX(2p
 a.item:active { background: var(--papel); }
 a.item:focus-visible { outline-offset: 3px; border-radius: var(--radio-grande); }
 .item__texto { overflow-wrap: anywhere; }
-.item__titulo .codigo { padding: 1px 8px; border-radius: 6px; background: var(--neutro-fondo); color: var(--neutro); font-size: .8rem; font-weight: 500; }
+/* Etiqueta del código de equipo. Con borde del color del texto (75 %) para que se separe de la tarjeta: el relleno solo no pasa de 1.2:1 */
+.item__titulo .codigo { padding: 2px 9px; border: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 75%, transparent); border-radius: 6px; background: var(--neutro-fondo); color: var(--neutro); font-size: .88rem; font-weight: 600; }
 .item--icono { grid-template-columns: 44px 1fr; column-gap: 14px; align-items: center; padding-left: 16px; }
 .item--icono::before { display: none; }
 .item--icono .item__icono { grid-row: 1 / span 2; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: var(--amarillo-suave); color: var(--tinta); }
@@ -276,10 +287,13 @@ a.item:hover { border-color: var(--borde-fuerte); box-shadow: 0 2px 4px rgba(37,
 .item--curso::before { background: var(--curso); }
 .item__titulo { font-weight: 600; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .item__meta { color: var(--tinta-suave); font-size: .9rem; }
+.item__meta.codigo { color: var(--neutro); font-size: .95rem; font-weight: 500; } /* código de equipo suelto: más oscuro (claro) o más claro (oscuro) que el texto secundario */
 .item__lado { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
 
-/* chips de estado: color + texto */
-.chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; font-size: .78rem; font-weight: 600; background: var(--neutro-fondo); color: var(--neutro); white-space: nowrap; }
+/* chips de estado: color + texto. El texto ya cumplía 4.5:1 contra su relleno, pero el relleno casi no se distinguía de la tarjeta
+   (1.03 a 1.27:1 en oscuro). Por eso llevan borde del color del texto al 75 % (3:1 o más sobre tarjeta y fondo, en claro y oscuro);
+   currentColor es el respaldo de los navegadores que no entienden color-mix. */
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; border: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 75%, transparent); border-radius: 999px; font-size: .86rem; font-weight: 700; background: var(--neutro-fondo); color: var(--neutro); white-space: nowrap; }
 .chip--ok { background: var(--ok-fondo); color: var(--ok); }
 .chip--alerta { background: var(--alerta-fondo); color: var(--alerta); }
 .chip--vencido { background: var(--vencido-fondo); color: var(--vencido); }
@@ -350,18 +364,22 @@ details.confirmar .cuerpo { padding: 14px; background: var(--papel); border-radi
 .ingreso__logo { display: block; width: 112px; height: auto; margin: 0 auto 20px; border-radius: 24px; box-shadow: var(--sombra); }
 .ingreso__tarjeta { background: var(--superficie); color: var(--tinta); border: 1px solid var(--borde); border-radius: 22px; padding: 28px 24px; box-shadow: 0 2px 4px rgba(37, 36, 31, .04), 0 18px 40px rgba(37, 36, 31, .08); }
 .ingreso__tarjeta h1 { font-size: 1.45rem; margin-bottom: 18px; }
+.ingreso__instalar { display: grid; gap: 10px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--borde); }
+.ingreso__instalar .ayuda { margin: 0; }
 .ingreso__pie { text-align: center; margin: 16px auto 0; font-size: .85rem; color: var(--tinta-suave); }
 .qr { display: block; margin: 0 auto 12px; width: 220px; height: 220px; border: 1px solid var(--borde-fuerte); border-radius: 12px; background: #fff; padding: 6px; }
 
 /* ------------------------------------------------------------------ formulario de mantención y cola */
 .accion-principal { display: flex; align-items: center; gap: 14px; padding: 16px 18px; margin-bottom: 8px; border-radius: var(--radio-grande); background: var(--rojo); color: #fff; text-decoration: none; box-shadow: 0 2px 4px rgba(37, 36, 31, .12), 0 10px 24px rgba(184, 53, 47, .22); transition: background-color .15s, transform .1s; }
-.accion-principal:hover { background: var(--rojo-hover); color: #fff; }
+.accion-principal:hover { background: var(--boton-hover); color: #fff; }
 .accion-principal:active { transform: scale(.99); }
 .accion-principal__icono { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 14px; background: rgba(255, 255, 255, .18); }
 .accion-principal__icono svg { width: 26px; height: 26px; }
 .accion-principal__texto { display: grid; gap: 2px; }
 .accion-principal__texto strong { font-size: 1.1rem; }
 .accion-principal__texto span { font-size: .9rem; opacity: .92; }
+:root[data-tema="oscuro"] .accion-principal__texto span { opacity: 1; }
+@media (prefers-color-scheme: dark) { :root:not([data-tema]) .accion-principal__texto span { opacity: 1; } }
 .panel-sync { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--radio-grande); background: var(--amarillo-suave); border: 1px solid var(--amarillo-medio); margin-bottom: 16px; }
 .panel-sync__texto { flex: 1; min-width: 180px; }
 .campo-mantencion { padding: 16px; background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio-grande); box-shadow: var(--sombra); }

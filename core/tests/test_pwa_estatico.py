@@ -89,6 +89,16 @@ class PWAEstatica(unittest.TestCase):
         self.assertIn("appinstalled", js)
         self.assertRegex(_leer("templates/cuentas/perfil.html"), r"js/instalar\.js")
 
+    def test_el_inicio_de_sesion_ofrece_instalar_la_app(self):
+        login = _leer("templates/registration/login.html")
+        self.assertRegex(login, r'id="instalar"[^>]*data-siempre')
+        self.assertIn('id="instalar-boton"', login)
+        self.assertIn('id="instalar-ios"', login)
+        self.assertIn('id="instalar-otro"', login)
+        self.assertRegex(login, r"js/instalar\.js")
+        self.assertIn("{% block scripts %}", _leer("templates/base_ingreso.html"))
+        self.assertIn("data-siempre", _leer("static/js/instalar.js"))
+
     def test_el_manifiesto_se_sirve_con_modo_standalone(self):
         vista = _leer("core/views.py")
         self.assertRegex(vista, r'"display": "standalone"')

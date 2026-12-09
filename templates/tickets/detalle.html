@@ -24,7 +24,7 @@
 {% if puede_aprobar %}
 <section class="ficha">
   <h2 style="margin-top:0">Decidir</h2>
-  <form method="post" action="{% url 'tickets:accion' ticket.pk 'aprobar' %}" class="formulario">
+  <form method="post" data-envio-unico action="{% url 'tickets:accion' ticket.pk 'aprobar' %}" class="formulario">
     {% csrf_token %}
     {% include "partials/formulario_campos.html" with form=form_aprobar %}
     <button class="boton" type="submit">Aprobar y asignar</button>
@@ -32,7 +32,7 @@
   <details class="confirmar">
     <summary class="boton boton--secundario">Rechazar</summary>
     <div class="cuerpo">
-      <form method="post" action="{% url 'tickets:accion' ticket.pk 'rechazar' %}" class="formulario">
+      <form method="post" data-envio-unico action="{% url 'tickets:accion' ticket.pk 'rechazar' %}" class="formulario">
         {% csrf_token %}{% include "partials/formulario_campos.html" with form=form_motivo %}
         <button class="boton boton--peligro" type="submit">Rechazar con este motivo</button>
       </form>
@@ -42,7 +42,7 @@
 {% endif %}
 
 {% if puede_iniciar %}
-<form method="post" action="{% url 'tickets:accion' ticket.pk 'iniciar' %}" class="acciones" style="margin:0 0 16px">{% csrf_token %}
+<form method="post" data-envio-unico action="{% url 'tickets:accion' ticket.pk 'iniciar' %}" class="acciones" style="margin:0 0 16px">{% csrf_token %}
   <button class="boton boton--bloque" type="submit">Iniciar el trabajo</button>
 </form>
 {% endif %}
@@ -50,7 +50,7 @@
 {% if puede_realizar %}
 <section class="ficha">
   <h2 style="margin-top:0">Registrar el trabajo realizado</h2>
-  <form method="post" action="{% url 'tickets:accion' ticket.pk 'realizar' %}" class="formulario" id="form-realizar" novalidate>
+  <form method="post" data-envio-unico action="{% url 'tickets:accion' ticket.pk 'realizar' %}" class="formulario" id="form-realizar" novalidate>
     {% csrf_token %}
     {% include "partials/formulario_campos.html" with form=form_realizar %}
     <h3 style="margin:0">Materiales usados</h3>
@@ -69,13 +69,13 @@
 {% if puede_cerrar %}
 <section class="ficha">
   <h2 style="margin-top:0">Revisar el trabajo</h2>
-  <form method="post" action="{% url 'tickets:accion' ticket.pk 'cerrar' %}" class="acciones" style="margin:0">{% csrf_token %}
+  <form method="post" data-envio-unico action="{% url 'tickets:accion' ticket.pk 'cerrar' %}" class="acciones" style="margin:0">{% csrf_token %}
     <button class="boton" type="submit">Cerrar ticket</button>
   </form>
   <details class="confirmar">
     <summary class="boton boton--secundario">Devolver al técnico</summary>
     <div class="cuerpo">
-      <form method="post" action="{% url 'tickets:accion' ticket.pk 'devolver' %}" class="formulario">
+      <form method="post" data-envio-unico action="{% url 'tickets:accion' ticket.pk 'devolver' %}" class="formulario">
         {% csrf_token %}{% include "partials/formulario_campos.html" with form=form_motivo %}
         <button class="boton boton--peligro" type="submit">Devolver con estas observaciones</button>
       </form>

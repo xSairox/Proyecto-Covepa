@@ -102,6 +102,16 @@ def ticket_detalle(request, pk):
     return render(request, "tickets/detalle.html", contexto)
 
 
+# Estado al que lleva cada acción y aviso para cuando el ticket ya estaba en ese estado (por ejemplo, tras un doble clic).
+YA_HECHO = {
+    "aprobar": (estados.APROBADO, "El ticket ya estaba aprobado."),
+    "rechazar": (estados.RECHAZADO, "El ticket ya estaba rechazado."),
+    "iniciar": (estados.EN_EJECUCION, "El trabajo ya estaba iniciado."),
+    "realizar": (estados.REALIZADO, "El trabajo ya estaba registrado."),
+    "cerrar": (estados.CERRADO, "El ticket ya estaba cerrado."),
+}  # «devolver» no va: llevaría a En ejecución igual que «iniciar» y el aviso podría ser falso
+
+
 @require_POST
 @perfil_requerido(*TODOS)
 def ticket_accion(request, pk, accion):
@@ -143,6 +153,11 @@ def ticket_accion(request, pk, accion):
         else:
             raise ValidationError("Acción desconocida.")
     except ValidationError as exc:
-        for mensaje in exc.messages:
-            messages.error(request, mensaje)
+        ya_hecho = YA_HECHO.get(accion)
+        ticket.refresh_from_db(fields=["estado"])
+        if ya_hecho and ticket.estado == ya_hecho[0]:
+            messages.info(request, ya_hecho[1])  # la acción ya se había registrado: no es un error de la persona
+        else:
+            for mensaje in exc.messages:
+                messages.error(request, mensaje)
     return redirect("tickets:detalle", pk=pk)

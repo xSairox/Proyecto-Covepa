@@ -152,6 +152,7 @@
     if (!sesionForm) return mostrarErrores(['Elige el equipo y el formulario.']);
     const { errores, valores } = validar();
     if (errores.length) return mostrarErrores(errores);
+    erroresForm.hidden = true; // los errores de un intento anterior ya no valen
 
     const boton = $('boton-guardar');
     boton.disabled = true;

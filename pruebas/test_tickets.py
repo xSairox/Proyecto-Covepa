@@ -49,6 +49,35 @@ class FlujoDeTicket(BaseTest):
         self.assertEqual([h.estado for h in t.historial.order_by("fecha", "pk")], ["Pendiente", "Aprobado", "En ejecución", "Realizado", "Cerrado"])
         self.assertTrue(Notificacion.objects.filter(usuario=self.trabajador, texto__contains="cerrado").exists())
 
+    def test_un_segundo_envio_con_el_ticket_desactualizado_no_duplica_el_trabajo(self):
+        """Doble clic en «Marcar como realizado»: la segunda solicitud leyó el ticket antes de que la primera terminara."""
+        t = self.nuevo()
+        services.aprobar(t, self.jefa, self.tecnico)
+        services.iniciar(t, self.tecnico)
+        copia = Ticket.objects.get(pk=t.pk)  # lo que leyó la segunda solicitud: todavía «En ejecución»
+        material = [{"descripcion": "Aceite", "cantidad": "25", "unidad": "L"}]
+
+        services.realizar(t, self.tecnico, material, [], "Se recargó el aceite")
+        with self.assertRaises(ValidationError):
+            services.realizar(copia, self.tecnico, material, [], "Se recargó el aceite")
+
+        self.assertEqual(copia.estado, estados.REALIZADO)  # el bloqueo releyó el estado real
+        self.assertEqual(Material.objects.filter(ticket=t).count(), 1)
+        self.assertEqual(t.historial.filter(estado=estados.REALIZADO).count(), 1)
+
+    def test_cerrar_dos_veces_con_el_ticket_desactualizado_no_repite_el_cierre(self):
+        t = self.nuevo()
+        services.aprobar(t, self.jefa, self.tecnico)
+        services.iniciar(t, self.tecnico)
+        services.realizar(t, self.tecnico, [], [], "")
+        copia = Ticket.objects.get(pk=t.pk)
+
+        services.cerrar(t, self.jefa)
+        with self.assertRaises(ValidationError):
+            services.cerrar(copia, self.jefa)
+
+        self.assertEqual(t.historial.filter(estado=estados.CERRADO).count(), 1)
+
     def test_la_jefatura_puede_devolver_el_trabajo_al_tecnico(self):
         t = self.nuevo()
         services.aprobar(t, self.jefa, self.tecnico)
@@ -161,6 +190,24 @@ class TicketsPorWeb(BaseTest):
         })
         t.refresh_from_db()
         self.assertEqual(t.estado, estados.REALIZADO, r.content[:300])
+
+    def test_reenviar_la_misma_accion_avisa_que_ya_estaba_hecha(self):
+        t = services.crear_ticket(self.trabajador, Ticket.FALLA, "falla", self.gen)
+        services.aprobar(t, self.jefa, self.tecnico)
+        services.iniciar(t, self.tecnico)
+        self.entrar(self.tecnico)
+        url = reverse("tickets:accion", args=[t.pk, "realizar"])
+        datos = {
+            "observacion": "Listo",
+            "materiales_json": json.dumps([{"descripcion": "Aceite", "cantidad": "25", "unidad": "L"}]),
+            "documentos_json": "[]",
+        }
+        self.client.post(url, datos)
+        r = self.client.post(url, datos, follow=True)  # el segundo clic
+
+        self.assertContains(r, "El trabajo ya estaba registrado.")
+        self.assertEqual(Material.objects.filter(ticket=t).count(), 1)
+        self.assertEqual(t.historial.filter(estado=estados.REALIZADO).count(), 1)
 
     def test_un_trabajador_ajeno_no_ve_el_ticket(self):
         t = services.crear_ticket(self.trabajador, Ticket.FALLA, "falla", self.gen)

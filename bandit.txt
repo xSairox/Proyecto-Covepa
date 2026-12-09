@@ -1,0 +1,61 @@
+Run started:2026-11-29 02:10:56.946023+00:00
+
+Test results:
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'inseguro-solo-para-desarrollo-no-usar-en-produccion'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: .\config\settings.py:54:17
+53	if not SECRET_KEY:
+54	    SECRET_KEY = "inseguro-solo-para-desarrollo-no-usar-en-produccion"  # noqa: S105
+55	    if not (DEBUG or TESTING or BUILD):
+
+--------------------------------------------------
+>> Issue: [B404:blacklist] Consider possible security implications associated with the subprocess module.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_imports.html#b404-import-subprocess
+   Location: .\docs\er\modelo.py:7:0
+6	
+7	import subprocess
+8	from pathlib import Path
+
+--------------------------------------------------
+>> Issue: [B607:start_process_with_partial_path] Starting a process with a partial executable path
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b607_start_process_with_partial_path.html
+   Location: .\docs\er\modelo.py:279:8
+278	    for formato, extra in (("svg", []), ("png", ["-Gdpi=130"])):
+279	        subprocess.run(["dot", f"-T{formato}", *extra, str(fuente), "-o", str(AQUI / f"diagrama_er.{formato}")], check=True)
+280	    (RAIZ / "diccionario_datos.md").write_text(diccionario(), encoding="utf-8")
+
+--------------------------------------------------
+>> Issue: [B603:subprocess_without_shell_equals_true] subprocess call - check for execution of untrusted input.
+   Severity: Low   Confidence: High
+   CWE: CWE-78 (https://cwe.mitre.org/data/definitions/78.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b603_subprocess_without_shell_equals_true.html
+   Location: .\docs\er\modelo.py:279:8
+278	    for formato, extra in (("svg", []), ("png", ["-Gdpi=130"])):
+279	        subprocess.run(["dot", f"-T{formato}", *extra, str(fuente), "-o", str(AQUI / f"diagrama_er.{formato}")], check=True)
+280	    (RAIZ / "diccionario_datos.md").write_text(diccionario(), encoding="utf-8")
+
+--------------------------------------------------
+
+Code scanned:
+	Total lines of code: 4979
+	Total lines skipped (#nosec): 0
+	Total potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 0
+
+Run metrics:
+	Total issues (by severity):
+		Undefined: 0
+		Low: 4
+		Medium: 0
+		High: 0
+	Total issues (by confidence):
+		Undefined: 0
+		Low: 0
+		Medium: 1
+		High: 3
+Files skipped (0):
